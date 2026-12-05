@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { lstat, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 import {
@@ -12,6 +12,7 @@ import {
   parseYamlSubset,
   resolveOptions,
   resolveSnippetDirectories,
+  resolveWriteDirectory,
 } from '../index.js'
 
 /** Write one fixture tree and return its directory plus a cleanup function. */
@@ -51,16 +52,29 @@ function fakeResponse() {
   }
 }
 
-/** Context double that captures the two registrations `apply` makes. */
+/** POST request double: an async-iterable body, as the Host reads it. */
+function postRequest(payload) {
+  const body = Buffer.from(typeof payload === 'string' ? payload : JSON.stringify(payload), 'utf8')
+  return {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    async *[Symbol.asyncIterator]() {
+      yield body
+    },
+  }
+}
+
+/** Context double that captures the registrations `apply` makes. */
 function fakeHost(admit = () => ({ peer: { principal: { kind: 'owner' } } })) {
-  const captured = {}
+  const captured = { routes: {} }
   const ctx = {
     effect(callback) {
       return callback()
     },
     webServer: {
       register(spec) {
-        captured.route = spec
+        captured.routes[spec.path] = spec
+        if (spec.path === '/snippets/catalog') captured.route = spec
         return () => {}
       },
     },
@@ -288,6 +302,275 @@ test('/snippets lists triggers, aliases, and searched directories', async () => 
     assert.match(result.text, /Directories \(first match wins\):/)
     assert.match(result.text, new RegExp(directory.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
     assert.match(result.text, /Create more/)
+  } finally {
+    await cleanup()
+  }
+})
+
+/** Mount the plugin on one fixture directory and return its write routes. */
+async function writeHost(files = {}, config = {}) {
+  const fixtureTree = await fixture(files)
+  const host = fakeHost()
+  apply(host.ctx, { directories: [fixtureTree.directory], replaceDefaults: true, ...config })
+  return {
+    directory: fixtureTree.directory,
+    cleanup: fixtureTree.cleanup,
+    host,
+    save: async (payload) => {
+      const response = fakeResponse()
+      await host.captured.routes['/snippets/save'].handler(postRequest(payload), response)
+      return response
+    },
+    remove: async (payload) => {
+      const response = fakeResponse()
+      await host.captured.routes['/snippets/delete'].handler(postRequest(payload), response)
+      return response
+    },
+  }
+}
+
+test('save creates a Markdown file in the write directory', async () => {
+  const { directory, cleanup, save } = await writeHost()
+  try {
+    const response = await save({
+      trigger: 'Standup',
+      title: 'Daily standup',
+      description: 'Yesterday, today, blockers',
+      aliases: 'su, ds',
+      tags: 'daily, status',
+      body: 'Write it.\n',
+    })
+    assert.equal(response.statusCode, 200)
+    const payload = JSON.parse(response.body)
+    assert.equal(payload.ok, true)
+    assert.equal(payload.id, '0:standup')
+    assert.equal(payload.catalog.snippets.length, 1)
+    assert.equal(payload.catalog.snippets[0].trigger, 'standup')
+    assert.deepEqual(payload.catalog.snippets[0].aliases, ['su', 'ds'])
+    assert.equal(payload.catalog.snippets[0].writable, true)
+    assert.equal(payload.catalog.writable, true)
+    assert.equal(payload.catalog.writeDirectory, resolve(directory))
+
+    const text = await readFile(join(directory, 'standup.md'), 'utf8')
+    assert.match(text, /^---\ntitle: Daily standup\n/)
+    assert.match(text, /description: "Yesterday, today, blockers"/)
+    assert.match(text, /aliases: \[su, ds\]/)
+    assert.match(text, /tags: \[daily, status\]/)
+    assert.match(text, /trigger: standup/)
+    assert.match(text, /Write it\.\n$/)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('save updates in place, renames the trigger, and keeps unknown frontmatter', async () => {
+  const { directory, cleanup, save } = await writeHost({
+    'standup.md': '---\ntrigger: standup\ncustom: keep-me\n---\nOld body\n',
+  })
+  try {
+    const response = await save({
+      id: '0:standup',
+      trigger: 'daily',
+      title: 'Daily',
+      body: 'New body',
+    })
+    assert.equal(response.statusCode, 200)
+    const payload = JSON.parse(response.body)
+    assert.equal(payload.id, '0:standup')
+    assert.equal(payload.catalog.snippets[0].trigger, 'daily')
+
+    const text = await readFile(join(directory, 'standup.md'), 'utf8')
+    assert.match(text, /trigger: daily/)
+    assert.match(text, /custom: keep-me/)
+    assert.match(text, /New body\n$/)
+    await assert.rejects(lstat(join(directory, 'daily.md')))
+  } finally {
+    await cleanup()
+  }
+})
+
+test('save refuses to edit a snippet outside the write directory', async () => {
+  const writable = await fixture({ 'mine.md': '---\ntrigger: mine\n---\nMine\n' })
+  const shipped = await fixture({ 'shipped.md': '---\ntrigger: shipped\n---\nShipped\n' })
+  try {
+    const host = fakeHost()
+    apply(host.ctx, {
+      directories: [writable.directory, shipped.directory],
+      replaceDefaults: true,
+    })
+    const response = fakeResponse()
+    await host.captured.routes['/snippets/save'].handler(postRequest({
+      id: '1:shipped',
+      trigger: 'shipped',
+      body: 'Edited',
+    }), response)
+    assert.equal(response.statusCode, 409)
+    assert.match(JSON.parse(response.body).message, /duplicate it instead/i)
+    assert.equal(await readFile(join(shipped.directory, 'shipped.md'), 'utf8'), '---\ntrigger: shipped\n---\nShipped\n')
+  } finally {
+    await writable.cleanup()
+    await shipped.cleanup()
+  }
+})
+
+test('save rejects duplicate triggers and an existing file', async () => {
+  const { directory, cleanup, save } = await writeHost({
+    'alpha.md': '---\ntrigger: alpha\n---\nAlpha\n',
+    'off.md': '---\ntrigger: off\nenabled: false\n---\nDisabled\n',
+  })
+  try {
+    const duplicate = await save({ trigger: 'alpha', body: 'Second' })
+    assert.equal(duplicate.statusCode, 409)
+    assert.match(JSON.parse(duplicate.body).message, /alpha/)
+
+    const aliasClash = await save({ trigger: 'beta', aliases: 'alpha, b', body: 'Clash' })
+    assert.equal(aliasClash.statusCode, 409)
+
+    const existingFile = await save({ trigger: 'off', body: 'Recreated' })
+    assert.equal(existingFile.statusCode, 409)
+    assert.equal(JSON.parse(existingFile.body).error, 'exists')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('save rejects unusable triggers, empty bodies, and oversized files', async () => {
+  const { cleanup, save } = await writeHost({}, { maxFileBytes: 512 })
+  try {
+    const badTrigger = await save({ trigger: '***', body: 'Body' })
+    assert.equal(badTrigger.statusCode, 400)
+    assert.equal(JSON.parse(badTrigger.body).error, 'invalid-trigger')
+
+    const emptyBody = await save({ trigger: 'alpha', body: '   \n  ' })
+    assert.equal(emptyBody.statusCode, 400)
+    assert.equal(JSON.parse(emptyBody.body).error, 'empty-body')
+
+    const oversized = await save({ trigger: 'beta', body: 'x'.repeat(600) })
+    assert.equal(oversized.statusCode, 413)
+    assert.equal(JSON.parse(oversized.body).error, 'too-large')
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a write never follows a symbolic link', async () => {
+  const outside = await fixture({ 'real.md': '---\ntrigger: linked\n---\nOutside\n' })
+  const { directory, cleanup, save } = await writeHost()
+  try {
+    // A symlinked file is skipped by the scanner, so creating that trigger
+    // must refuse rather than write through the link.
+    await symlink(join(outside.directory, 'real.md'), join(directory, 'linked.md'))
+    const response = await save({ trigger: 'linked', body: 'Rewrite' })
+    assert.equal(response.statusCode, 409)
+    assert.equal(JSON.parse(response.body).error, 'exists')
+    assert.equal(await readFile(join(outside.directory, 'real.md'), 'utf8'), '---\ntrigger: linked\n---\nOutside\n')
+  } finally {
+    await cleanup()
+    await outside.cleanup()
+  }
+})
+
+test('delete removes the file and rejects unusable ids', async () => {
+  const { directory, cleanup, remove } = await writeHost({
+    'alpha.md': '---\ntrigger: alpha\n---\nAlpha\n',
+  })
+  try {
+    const traversal = await remove({ id: '0:../escape' })
+    assert.equal(traversal.statusCode, 400)
+    assert.equal(JSON.parse(traversal.body).error, 'invalid-id')
+
+    const unknown = await remove({ id: '0:missing' })
+    assert.equal(unknown.statusCode, 404)
+
+    const response = await remove({ id: '0:alpha' })
+    assert.equal(response.statusCode, 200)
+    assert.deepEqual(JSON.parse(response.body).catalog.snippets, [])
+    await assert.rejects(lstat(join(directory, 'alpha.md')))
+  } finally {
+    await cleanup()
+  }
+})
+
+test('write routes require an owner POST with a JSON body', async () => {
+  const { directory, host, cleanup } = await writeHost()
+  try {
+    const route = host.captured.routes['/snippets/save']
+    const wrongMethod = fakeResponse()
+    await route.handler({ method: 'GET', headers: {} }, wrongMethod)
+    assert.equal(wrongMethod.statusCode, 405)
+    assert.equal(wrongMethod.headers.allow, 'POST')
+
+    const invalidJson = fakeResponse()
+    await route.handler(postRequest('{nope'), invalidJson)
+    assert.equal(invalidJson.statusCode, 400)
+    assert.equal(JSON.parse(invalidJson.body).error, 'invalid-json')
+
+    const guestHost = fakeHost(() => ({ peer: { principal: { kind: 'guest' } } }))
+    apply(guestHost.ctx, { directories: [directory], replaceDefaults: true })
+    const forbidden = fakeResponse()
+    await guestHost.captured.routes['/snippets/save'].handler(
+      postRequest({ trigger: 'guest', body: 'Nope' }),
+      forbidden,
+    )
+    assert.equal(forbidden.statusCode, 403)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('resolveWriteDirectory follows the scanned directories', () => {
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = '/tmp/dsh-home-write-test'
+  try {
+    assert.equal(
+      resolveWriteDirectory({}, ['/tmp/a', '/tmp/b']),
+      resolve('/tmp/a'),
+    )
+    assert.equal(
+      resolveWriteDirectory({}, [resolve('/tmp/dsh-home-write-test/snippets'), '/tmp/b']),
+      resolve('/tmp/dsh-home-write-test/snippets'),
+    )
+    assert.equal(
+      resolveWriteDirectory({ writeDirectory: '~/team/snippets' }, ['/tmp/a']),
+      join(homedir(), 'team', 'snippets'),
+    )
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+})
+
+test('an update keeps kind and order the panel does not edit', async () => {
+  const { directory, cleanup, save } = await writeHost({
+    'cmd.md': '---\ntrigger: cmd\nkind: command\norder: 25\n---\nOld body\n',
+  })
+  try {
+    const response = await save({ id: '0:cmd', trigger: 'cmd', body: 'New body' })
+    assert.equal(response.statusCode, 200)
+    const payload = JSON.parse(response.body)
+    assert.equal(payload.catalog.snippets[0].kind, 'command')
+    assert.equal(payload.catalog.snippets[0].order, 25)
+
+    const text = await readFile(join(directory, 'cmd.md'), 'utf8')
+    assert.match(text, /kind: command/)
+    assert.match(text, /order: 25/)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a duplicate saves only after its inherited aliases are dropped', async () => {
+  const { cleanup, save } = await writeHost({
+    'standup.md': '---\ntrigger: standup\naliases: [su]\n---\nBody\n',
+  })
+  try {
+    const inherited = await save({ trigger: 'standup-copy', aliases: 'su', body: 'Copy' })
+    assert.equal(inherited.statusCode, 409)
+    assert.match(JSON.parse(inherited.body).message, /su/)
+
+    const clean = await save({ trigger: 'standup-copy', body: 'Copy' })
+    assert.equal(clean.statusCode, 200)
+    assert.equal(JSON.parse(clean.body).catalog.snippets.length, 2)
   } finally {
     await cleanup()
   }

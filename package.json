@@ -1,6 +1,6 @@
 {
   "name": "dsh-composer-snippets",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "description": "Reusable prompt, command, and example snippets inserted into the DeepSeek Harness composer from a short / trigger",
   "type": "module",
   "license": "MIT",
@@ -50,7 +50,10 @@
       "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-input-trigger"
+        "@deepseek-ai/dsh-client-ui-input-trigger",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     },
     "catalog": {

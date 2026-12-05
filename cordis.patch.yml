@@ -12,6 +12,7 @@
       #   directories:
       #     - '/absolute/path/to/a/project/.dsh/snippets'
       #   replaceDefaults: false
+      #   writeDirectory: '~/.dsh/snippets'   # where the manager saves
       #   maxFileBytes: 65536
       #   maxSnippets: 500
       #   cacheTtlMs: 1500

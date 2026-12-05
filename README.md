@@ -19,8 +19,11 @@ editable.
 - **Menu insert** — type `/`, filter the **Snippets** group, pick a row.
 - **Short trigger** — type `/standup` and press **Space**; the token becomes the
   snippet body, ready to edit and send.
+- **Manage in the app** — open **Snippets** in the left sidebar to create,
+  edit, duplicate, or delete the Markdown files; the starter set stays
+  read-only.
 - **Your files** — snippets are plain Markdown with frontmatter in
-  `~/.dsh/snippets`; no settings UI, no database.
+  `~/.dsh/snippets`; no database, no sync.
 - **No model calls** — insertion is local, and the plugin makes no model
   requests of its own.
 
@@ -71,6 +74,30 @@ token: a snippet called `model` still appears in the Snippets group, but
 `/model` opens the model picker. Popup and action commands do not claim the
 Space path, so avoid duplicating built-in command or skill names when a
 Space-triggered snippet must work.
+
+## Manage snippets
+
+The plugin adds a **Snippets** entry to the left sidebar. Its page lists every
+loaded snippet and edits the files directly:
+
+- **New snippet** starts a blank file. **Save** writes `<trigger>.md` into the
+  write directory (`~/.dsh/snippets` by default), and the composer menu picks it
+  up on its next read.
+- **Edit** rewrites the file in place. Changing the trigger only changes the
+  frontmatter, so the file and its id stay put; unknown frontmatter keys you
+  added by hand are preserved.
+- **Duplicate** copies a starter or project snippet into your directory so you
+  can change it. Aliases are not copied because they still belong to the
+  original; files outside the write directory stay read-only and offer
+  Duplicate instead of Save.
+- **Delete** removes the file after a confirmation.
+- **⌘S / Ctrl+S** saves from anywhere on the page, and the footer marks unsaved
+  changes before you switch snippets.
+
+Saving normalizes the file to the plugin's field set (`title`, `description`,
+`kind`, `tags`, `aliases`, `trigger`, `order`), so comments inside frontmatter
+are dropped. Writes are owner-only, bounded by `maxFileBytes`, and refuse `..`
+paths, symbolic links, and duplicate triggers or aliases.
 
 ## Snippets directory format
 
@@ -180,6 +207,7 @@ and edit freely, or add new files there.
 | --- | --- | --- |
 | `directories` | none | Extra snippet directories, scanned before the defaults. |
 | `replaceDefaults` | `false` | Use only `directories`, dropping `~/.dsh/snippets` and the starter examples. |
+| `writeDirectory` | personal directory | Where the manager saves. Defaults to `~/.dsh/snippets` when it is scanned, otherwise the first scanned directory; it must be one of the scanned directories. |
 | `maxFileBytes` | `65536` | Per-file size ceiling (512 B–1 MiB). |
 | `maxSnippets` | `500` | Loaded snippet ceiling (1–5000). |
 | `cacheTtlMs` | `1500` | How long the Host reuses one scan before rescanning. |
@@ -205,6 +233,10 @@ last good catalog and logs one console warning.
   normal message.
 - Placeholders are limited to the four listed values; there is no cursor
   placeholder or selected-text substitution.
+- The manager writes to one directory only; snippets in a project or configured
+  directory are read-only there until you duplicate them.
+- Saving a snippet rewrites its frontmatter, so hand-written comments in that
+  block are not kept (unknown keys are).
 - Trigger collisions with built-in commands and skills are not detected ahead
   of time; avoid reusing their names.
 - No model-facing tool yet; snippets are a user-insertion feature.

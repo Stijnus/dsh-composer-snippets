@@ -4,16 +4,18 @@
  * Scans Markdown snippet files from one or more directories and serves the
  * parsed catalog to the browser half over one same-origin endpoint
  * (`GET /snippets/catalog`). The browser half registers a '/' input-trigger
- * source that inserts a snippet body into the composer; this half owns file
- * reading, frontmatter parsing, and the trigger namespace.
+ * source that inserts a snippet body into the composer, and a Snippets panel
+ * that creates and edits the files. This half owns file reading, frontmatter
+ * parsing, the trigger namespace, and the two write endpoints (`/snippets/save`
+ * and `/snippets/delete`), which only rewrite files under the write directory.
  *
  * A `/snippets` human command lists the loaded triggers so the directory can
  * be checked without leaving the composer.
  */
 
-import { readdir, readFile, stat } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, extname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Loader row name. */
@@ -24,6 +26,14 @@ export const inject = ['connection', 'webServer', 'commands']
 
 /** Same-origin catalog endpoint read by the browser half. */
 const CATALOG_PATH = '/snippets/catalog'
+/** Create or update one snippet; POST with a JSON body. */
+const SAVE_PATH = '/snippets/save'
+/** Delete one snippet; POST with a JSON body carrying its id. */
+const DELETE_PATH = '/snippets/delete'
+/** Hard cap for one write request body, independent of the per-file limit. */
+const MAX_REQUEST_BYTES = 2 * 1024 * 1024
+/** Frontmatter keys the manager owns; any other key is preserved on save. */
+const MANAGED_FIELDS = new Set(['trigger', 'title', 'description', 'kind', 'tags', 'aliases', 'order', 'enabled'])
 
 /** Package directory, used only to locate the bundled example snippets. */
 const BUNDLE_DIR = fileURLToPath(new URL('.', import.meta.url))
@@ -73,6 +83,18 @@ export function apply(ctx, config) {
     handler: (request, response) => serveCatalog(ctx, cache, request, response),
   }), 'snippets: catalog route')
 
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: SAVE_PATH,
+    handler: (request, response) => serveWrite(ctx, cache, request, response, 'save'),
+  }), 'snippets: save route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: DELETE_PATH,
+    handler: (request, response) => serveWrite(ctx, cache, request, response, 'delete'),
+  }), 'snippets: delete route')
+
   ctx.effect(() => ctx.commands.register({
     name: 'snippets',
     description: 'List the snippet triggers available in the composer',
@@ -92,14 +114,36 @@ export function resolveOptions(config) {
   const source = config !== null && typeof config === 'object' ? config : {}
   const integer = (value, minimum, maximum, fallback) =>
     Number.isInteger(value) && value >= minimum && value <= maximum ? value : fallback
+  const directories = resolveSnippetDirectories(source)
   return {
-    directories: resolveSnippetDirectories(source),
+    directories,
+    writeDirectory: resolveWriteDirectory(source, directories),
     maxFileBytes: integer(source.maxFileBytes, 512, 1024 * 1024, LIMITS.maxFileBytes),
     maxSnippets: integer(source.maxSnippets, 1, 5000, LIMITS.maxSnippets),
     cacheTtlMs: integer(source.cacheTtlMs, 0, 60_000, LIMITS.cacheTtlMs),
     maxDepth: LIMITS.maxDepth,
     descriptionChars: LIMITS.descriptionChars,
   }
+}
+
+/**
+ * Resolve the directory new and edited snippets are written to.
+ * An explicit `writeDirectory` wins. Otherwise the personal snippets directory
+ * is used when it is scanned, and the first scanned directory is the fallback,
+ * so a save always lands somewhere the catalog reads.
+ * @param config - raw row config, possibly undefined.
+ * @param directories - scanned directories, highest precedence first.
+ * @returns an absolute directory path.
+ */
+export function resolveWriteDirectory(config, directories) {
+  const configured = config?.writeDirectory
+  if (typeof configured === 'string' && configured.trim() !== '') {
+    return resolve(expandHome(configured.trim()))
+  }
+  const personal = join(resolveDshHome(), 'snippets')
+  const listed = Array.isArray(directories) ? directories : []
+  if (listed.some(entry => samePath(entry, personal))) return personal
+  return listed.length > 0 ? resolve(listed[0]) : personal
 }
 
 /**
@@ -150,6 +194,8 @@ export async function loadCatalog(options) {
   const warnings = []
   const directories = []
   const triggerOwners = new Map()
+  // Only files under this directory index can be rewritten or deleted.
+  const writeIndex = options.directories.findIndex(directory => samePath(directory, options.writeDirectory))
 
   directoryLoop:
   for (const [directoryIndex, directory] of options.directories.entries()) {
@@ -178,12 +224,19 @@ export async function loadCatalog(options) {
         triggerOwners.set(alias, snippet.source)
         aliases.push(alias)
       }
-      snippets.push({ ...snippet, aliases })
+      snippets.push({ ...snippet, aliases, writable: directoryIndex === writeIndex })
     }
   }
 
   snippets.sort((left, right) => left.order - right.order || left.trigger.localeCompare(right.trigger))
-  return { version: 1, snippets, directories, warnings }
+  return {
+    version: 1,
+    snippets,
+    directories,
+    warnings,
+    writeDirectory: options.writeDirectory,
+    writable: writeIndex >= 0,
+  }
 }
 
 /**
@@ -491,20 +544,327 @@ function trimBody(body) {
   return String(body).replace(/^(?:[ \t]*\r?\n)+/, '').replace(/\s+$/, '')
 }
 
+/** A refused write, carrying the HTTP status and a stable error code. */
+class SnippetWriteError extends Error {
+  constructor(status, code, message) {
+    super(message)
+    this.name = 'SnippetWriteError'
+    this.status = status
+    this.code = code
+  }
+}
+
+/** Build one {@link SnippetWriteError}. */
+function writeError(status, code, message) {
+  return new SnippetWriteError(status, code, message)
+}
+
+/** True when two paths name the same place after resolution. */
+function samePath(left, right) {
+  return resolve(left) === resolve(right)
+}
+
+/** True when `child` is `parent` or lives below it. */
+function isInside(parent, child) {
+  const base = resolve(parent)
+  const target = resolve(child)
+  if (target === base) return true
+  const prefix = base.endsWith(sep) ? base : `${base}${sep}`
+  return target.startsWith(prefix)
+}
+
+/**
+ * Resolve a catalog id (`<directory index>:<relative path>`) to the file it
+ * came from. Ids are client-visible, so the path is rebuilt from a scanned
+ * directory and rejected unless it stays inside that directory.
+ * @returns `{ file, directory }`, or undefined for an unusable id.
+ */
+export function resolveSnippetFile(options, id) {
+  if (typeof id !== 'string') return undefined
+  const separator = id.indexOf(':')
+  if (separator <= 0) return undefined
+  const index = Number(id.slice(0, separator))
+  const source = id.slice(separator + 1)
+  if (!Number.isInteger(index) || index < 0 || index >= options.directories.length) return undefined
+  if (source === '' || source.startsWith('/') || source.includes('\\')) return undefined
+  const segments = source.split('/')
+  if (segments.some(segment => segment === '' || segment === '.' || segment === '..')) return undefined
+  const directory = resolve(options.directories[index])
+  const withExtension = source.toLowerCase().endsWith('.md') ? source : `${source}.md`
+  const file = resolve(directory, withExtension)
+  if (!isInside(directory, file)) return undefined
+  return { file, directory }
+}
+
+/** The catalog id a written file will have after the next scan. */
+function idOfFile(options, file) {
+  const target = resolve(file)
+  const index = options.directories.findIndex(directory => isInside(directory, target))
+  if (index < 0) return undefined
+  const source = relative(resolve(options.directories[index]), target).split(sep).join('/')
+  return `${index}:${source.replace(/\.md$/i, '')}`
+}
+
+/**
+ * Create or rewrite one snippet under the write directory.
+ * The file name follows the trigger on creation; updates keep their file and
+ * change the frontmatter instead, so a trigger rename never breaks an id.
+ * Unknown frontmatter keys already in the file are preserved.
+ * @param options - resolved options from {@link resolveOptions}.
+ * @param input - form payload from the browser half.
+ * @returns the new catalog and the saved snippet's id.
+ */
+export async function saveSnippet(options, input) {
+  const payload = input !== null && typeof input === 'object' ? input : {}
+  const body = trimBody(typeof payload.body === 'string' ? payload.body : '')
+  if (body === '') throw writeError(400, 'empty-body', 'A snippet needs a body.')
+  if (Buffer.byteLength(body, 'utf8') > options.maxFileBytes) {
+    throw writeError(413, 'too-large', `The body is larger than ${options.maxFileBytes} bytes.`)
+  }
+  const trigger = normalizeTrigger(payload.trigger)
+  if (trigger === '') {
+    throw writeError(400, 'invalid-trigger', 'Use a trigger of letters, digits, ".", "_" or "-", starting with a letter or digit.')
+  }
+
+  const catalog = await loadCatalog(options)
+  const requestedId = typeof payload.id === 'string' && payload.id !== '' ? payload.id : undefined
+  const current = requestedId === undefined
+    ? undefined
+    : catalog.snippets.find(snippet => snippet.id === requestedId)
+  if (requestedId !== undefined && current === undefined) {
+    throw writeError(404, 'not-found', `No snippet with id "${requestedId}".`)
+  }
+  if (current !== undefined && current.writable !== true) {
+    throw writeError(409, 'read-only', `"${current.source}" lives outside ${options.writeDirectory}; duplicate it instead of editing it.`)
+  }
+  if (catalog.writable !== true) {
+    throw writeError(409, 'read-only', `${options.writeDirectory} is not scanned; add it to "directories" or set "writeDirectory".`)
+  }
+
+  const target = current === undefined ? undefined : resolveSnippetFile(options, current.id)
+  if (current !== undefined && target === undefined) {
+    throw writeError(400, 'invalid-id', `Cannot resolve "${current.id}" to a file.`)
+  }
+
+  const aliases = normalizeList(payload.aliases, normalizeTrigger, 10)
+    .filter(alias => alias !== trigger)
+  const entry = {
+    trigger,
+    aliases,
+    title: textField(payload.title, titleCase(trigger), 120),
+    description: textField(payload.description, '', 160),
+    kind: textField(payload.kind, current?.kind ?? 'prompt', 32).toLowerCase(),
+    tags: normalizeList(payload.tags, tag => tag.trim().toLowerCase().slice(0, 24), 20),
+    // The panel has no order control, so an update keeps the file's value.
+    order: payload.order === undefined && current !== undefined ? current.order : orderOf(payload.order),
+    body,
+  }
+
+  const conflicts = findTriggerConflicts(catalog, entry, current?.id)
+  if (conflicts.length > 0) {
+    throw writeError(409, 'duplicate', `Already used by another snippet: ${conflicts.join(', ')}.`)
+  }
+
+  const file = target?.file ?? join(options.writeDirectory, `${trigger}.md`)
+  const preserved = current === undefined ? [] : await readPreservedLines(file)
+  const text = serializeSnippet(entry, preserved)
+  if (Buffer.byteLength(text, 'utf8') > options.maxFileBytes) {
+    throw writeError(413, 'too-large', `The file would be larger than ${options.maxFileBytes} bytes.`)
+  }
+
+  if (current === undefined) {
+    if (await pathExists(file)) throw writeError(409, 'exists', `${file} already exists.`)
+  } else {
+    const info = await lstat(file).catch(() => undefined)
+    if (info === undefined) throw writeError(404, 'not-found', `${file} disappeared; reload the list.`)
+    if (info.isSymbolicLink()) throw writeError(409, 'symlink', `${file} is a symbolic link; refusing to overwrite it.`)
+    if (!info.isFile()) throw writeError(409, 'not-a-file', `${file} is not a regular file.`)
+  }
+
+  await mkdir(dirname(file), { recursive: true })
+  const temporary = `${file}.tmp-${process.pid}-${Date.now().toString(36)}`
+  try {
+    await writeFile(temporary, text, { encoding: 'utf8', mode: 0o600 })
+    await rename(temporary, file)
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {})
+    throw error
+  }
+
+  return { id: idOfFile(options, file), catalog: await loadCatalog(options) }
+}
+
+/**
+ * Delete one snippet file from the write directory.
+ * @returns the catalog after the deletion.
+ */
+export async function deleteSnippet(options, id) {
+  const target = resolveSnippetFile(options, id)
+  if (target === undefined) throw writeError(400, 'invalid-id', 'Unknown snippet id.')
+  const catalog = await loadCatalog(options)
+  const snippet = catalog.snippets.find(entry => entry.id === id)
+  if (snippet === undefined) throw writeError(404, 'not-found', `No snippet with id "${id}".`)
+  if (snippet.writable !== true) {
+    throw writeError(409, 'read-only', `"${snippet.source}" lives outside ${options.writeDirectory}.`)
+  }
+  const info = await lstat(target.file).catch(() => undefined)
+  if (info === undefined) throw writeError(404, 'not-found', `${target.file} disappeared.`)
+  if (info.isSymbolicLink()) throw writeError(409, 'symlink', `${target.file} is a symbolic link; refusing to delete it.`)
+  if (!info.isFile()) throw writeError(409, 'not-a-file', `${target.file} is not a regular file.`)
+  await rm(target.file)
+  return { catalog: await loadCatalog(options) }
+}
+
+/** Serialize one snippet as Markdown with the plugin's frontmatter. */
+export function serializeSnippet(entry, preserved = []) {
+  const lines = ['---']
+  if (entry.title !== '') lines.push(`title: ${yamlValue(entry.title)}`)
+  if (entry.description !== '') lines.push(`description: ${yamlValue(entry.description)}`)
+  if (entry.kind !== '' && entry.kind !== 'prompt') lines.push(`kind: ${yamlValue(entry.kind)}`)
+  if (entry.tags.length > 0) lines.push(`tags: ${inlineList(entry.tags)}`)
+  if (entry.aliases.length > 0) lines.push(`aliases: ${inlineList(entry.aliases)}`)
+  lines.push(`trigger: ${yamlValue(entry.trigger)}`)
+  if (entry.order !== 1000) lines.push(`order: ${entry.order}`)
+  for (const line of preserved) lines.push(line)
+  lines.push('---', '')
+  return `${lines.join('\n')}\n${entry.body}\n`
+}
+
+/** One value inside an inline list. */
+function inlineList(values) {
+  return `[${values.map(yamlValue).join(', ')}]`
+}
+
+/** Quote a scalar only when the plain form could be misread. */
+function yamlValue(value) {
+  const text = String(value).replace(/[\u0000-\u001f]+/g, ' ').trim()
+  if (/^[A-Za-z0-9][A-Za-z0-9 ._\/-]*$/.test(text) && text !== 'true' && text !== 'false') return text
+  return JSON.stringify(text)
+}
+
+/** Keep the keys this plugin does not manage so a rewrite is not destructive. */
+async function readPreservedLines(file) {
+  let text
+  try {
+    text = await readFile(file, 'utf8')
+  } catch {
+    return []
+  }
+  const normalized = text.replace(/^\uFEFF/, '')
+  if (!normalized.startsWith('---')) return []
+  const match = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(normalized)
+  if (match === null) return []
+  const preserved = []
+  let current
+  for (const line of (match[1] ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (trimmed === '') continue
+    const pair = /^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/.exec(trimmed)
+    if (pair !== null) {
+      current = pair[1]
+      if (!MANAGED_FIELDS.has(current)) preserved.push(line)
+      continue
+    }
+    if (trimmed.startsWith('-') && current !== undefined && !MANAGED_FIELDS.has(current)) {
+      preserved.push(line)
+    }
+  }
+  return preserved
+}
+
+/** One metadata field: single line, trimmed, clipped, with a fallback. */
+function textField(value, fallback, maximum) {
+  if (typeof value !== 'string') return fallback
+  const text = value.replace(/[\u0000-\u001f]+/g, ' ').trim()
+  return text === '' ? fallback : clip(text, maximum)
+}
+
+/** Normalize an array-or-comma-list field, dropping empties and duplicates. */
+function normalizeList(value, normalize, maximum) {
+  const values = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(',')
+      : []
+  const result = []
+  const seen = new Set()
+  for (const item of values) {
+    const normalized = normalize(typeof item === 'string' ? item : '')
+    if (normalized === '' || seen.has(normalized)) continue
+    seen.add(normalized)
+    result.push(normalized)
+    if (result.length >= maximum) break
+  }
+  return result
+}
+
+/** Trigger and alias spellings already claimed by another snippet. */
+function findTriggerConflicts(catalog, entry, selfId) {
+  const owners = new Map()
+  for (const snippet of catalog.snippets) {
+    if (snippet.id === selfId) continue
+    for (const name of [snippet.trigger, ...snippet.aliases]) owners.set(name, snippet.trigger)
+  }
+  return [entry.trigger, ...entry.aliases].filter(name => owners.has(name))
+}
+
+/** True when a path exists, whatever its type. */
+async function pathExists(file) {
+  try {
+    await lstat(file)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Read one bounded JSON request body. */
+async function readJsonBody(request, limit) {
+  if (request === null || typeof request !== 'object' || typeof request[Symbol.asyncIterator] !== 'function') {
+    throw writeError(400, 'invalid-request', 'The request has no readable body.')
+  }
+  const chunks = []
+  let size = 0
+  for await (const chunk of request) {
+    size += chunk.length
+    if (size > limit) throw writeError(413, 'too-large', `The request body exceeds ${limit} bytes.`)
+    chunks.push(chunk)
+  }
+  if (size === 0) throw writeError(400, 'invalid-json', 'The request body is empty.')
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    throw writeError(400, 'invalid-json', 'The request body is not valid JSON.')
+  }
+}
+
 /** Reusable cache: one scan at a time, served for `cacheTtlMs`. */
 function createCatalogCache(options) {
   let value
   let at = -Infinity
   let pending
+  // Bumped by a write so a scan that started earlier cannot repopulate the
+  // cache with pre-write content.
+  let generation = 0
 
   return {
+    options,
+    /** Drop the cached scan so the next read reflects a write. */
+    clear() {
+      generation += 1
+      value = undefined
+      at = -Infinity
+    },
     async read() {
       if (value !== undefined && Date.now() - at < options.cacheTtlMs) return value
       if (pending !== undefined) return pending
+      const started = generation
       pending = loadCatalog(options)
         .then((catalog) => {
-          value = catalog
-          at = Date.now()
+          if (started === generation) {
+            value = catalog
+            at = Date.now()
+          }
           return catalog
         })
         .catch((error) => {
@@ -544,6 +904,40 @@ async function serveCatalog(ctx, cache, request, response) {
   }
 }
 
+/** Serve one write request (save or delete) to owner peers only. */
+async function serveWrite(ctx, cache, request, response, action) {
+  try {
+    const admission = ctx.connection.admit(request)
+    if ('rejection' in admission) {
+      respond(response, admission.rejection, {
+        error: admission.rejection === 401 ? 'unauthorized' : 'forbidden',
+      })
+      return
+    }
+    if (admission.peer.principal.kind !== 'owner') {
+      respond(response, 403, { error: 'forbidden' })
+      return
+    }
+    if (request.method !== 'POST') {
+      response.setHeader('allow', 'POST')
+      respond(response, 405, { error: 'method-not-allowed' })
+      return
+    }
+    const payload = await readJsonBody(request, MAX_REQUEST_BYTES)
+    const result = action === 'delete'
+      ? await deleteSnippet(cache.options, payload?.id)
+      : await saveSnippet(cache.options, payload)
+    cache.clear()
+    respond(response, 200, { ok: true, ...result })
+  } catch (error) {
+    if (error instanceof SnippetWriteError) {
+      respond(response, error.status, { error: error.code, message: error.message })
+      return
+    }
+    respond(response, 500, { error: 'write-failed', message: messageOf(error) })
+  }
+}
+
 /** Write one bounded JSON response without reusing a finished one. */
 function respond(response, status, payload) {
   if (response.writableEnded === true || response.headersSent === true) return
@@ -568,6 +962,7 @@ function renderCommandText(catalog) {
     }
     lines.push('')
     lines.push('Type / and pick one from the Snippets group, or type /trigger then Space to insert it.')
+    lines.push('Manage them in the sidebar: open Snippets to create, edit, duplicate, or delete.')
     lines.push('Create more: add a Markdown file with frontmatter to a directory below.')
   }
 

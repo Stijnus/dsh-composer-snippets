@@ -20,7 +20,30 @@ await import(new URL('../client.js', import.meta.url).href)
 const specification = loads[0]
 assert.equal(specification.id, 'dsh-composer-snippets')
 
-const clientModule = specification.factory()
+/**
+ * Minimal React surface: registration never renders, so hooks only need to
+ * exist. The panel is verified in the running application.
+ */
+const React = {
+  createElement: (type, props, ...children) => ({ type, props, children }),
+  useState: () => [undefined, () => {}],
+  useEffect: () => {},
+  useMemo: factory => factory(),
+  useRef: value => ({ current: value }),
+  useSyncExternalStore: () => 0,
+  memo: component => component,
+}
+
+const clientModule = specification.factory(
+  (specifier) => {
+    assert.equal(specifier, 'react')
+    return React
+  },
+)
+
+/** Captured slot and locale registrations from the one mount. */
+let registrations = []
+let localeRegistrations = []
 
 /** Catalog served by the fake Host. */
 const catalogPayload = {
@@ -108,9 +131,37 @@ function mount() {
     },
   }
   const ctx = {
+    effect(callback) {
+      const dispose = callback()
+      return () => {
+        if (typeof dispose === 'function') dispose()
+      }
+    },
     inject(services, callback) {
       assert.deepEqual(services, ['inputTriggers'])
       callback(scope)
+    },
+    slots: {
+      inject(_owner, callback) {
+        callback()
+      },
+      register(options, component) {
+        registrations.push({ options, component })
+        return () => {}
+      },
+    },
+    locale: {
+      register(namespace, dictionaries) {
+        localeRegistrations.push({ namespace, dictionaries })
+        return () => {}
+      },
+      bind() {
+        return (key, vars) => {
+          const text = localeRegistrations.at(-1)?.dictionaries?.en?.[key] ?? key
+          return String(text).replace(/\{(\w+)\}/g, (match, name) =>
+            vars !== undefined && vars[name] !== undefined ? String(vars[name]) : match)
+        }
+      },
     },
   }
   clientModule.apply(ctx)
@@ -232,5 +283,38 @@ test('an empty or failed catalog leaves the menu usable', async () => {
     assert.deepEqual(rows.map(row => row.name), ['standup', 'review', 'verify', 'second'])
   } finally {
     console.warn = originalWarn
+  }
+})
+
+test('registers the Snippets page and its sidebar entry', () => {
+  assert.equal(registrations.length, 2)
+
+  const entry = registrations.find(item => item.options.name === 'sidebar.panellist')
+  assert.notEqual(entry, undefined)
+  assert.equal(entry.options.id, 'snippets')
+  assert.equal(entry.options.order, 30)
+  assert.equal(entry.options.label(), 'Snippets')
+  assert.equal(typeof entry.component, 'function')
+
+  const page = registrations.find(item => item.options.name === 'main')
+  assert.notEqual(page, undefined)
+  assert.equal(page.options.key, 'snippets')
+  assert.equal(page.options.locale, 'composer-snippets')
+  assert.equal(typeof page.component, 'function')
+})
+
+test('the panel ships the same copy in English and Chinese', () => {
+  assert.equal(localeRegistrations.length, 1)
+  assert.equal(localeRegistrations[0].namespace, 'composer-snippets')
+  const { en, zh } = localeRegistrations[0].dictionaries
+  assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort())
+  for (const [key, value] of Object.entries(en)) {
+    assert.equal(typeof value, 'string', `en.${key} must be text`)
+    assert.notEqual(value.trim(), '', `en.${key} must not be empty`)
+  }
+  // Every placeholder used by the page exists in both languages.
+  const placeholders = text => (String(text).match(/\{(\w+)\}/g) ?? []).sort()
+  for (const key of Object.keys(en)) {
+    assert.deepEqual(placeholders(zh[key]), placeholders(en[key]), `placeholders differ for ${key}`)
   }
 })

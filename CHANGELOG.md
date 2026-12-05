@@ -4,7 +4,29 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## 0.2.0 — 2026-12-06
+
+### Added
+
+- A **Snippets** panel in the left sidebar with a full manager: searchable
+  list, new, edit, delete, duplicate for read-only snippets, an
+  unsaved-changes guard, and ⌘S/Ctrl+S to save.
+- Two owner-only Host endpoints, `POST /snippets/save` and
+  `POST /snippets/delete`, that write Markdown under the write directory
+  (default `~/.dsh/snippets`) with atomic rename, the per-file size limit, and
+  refusals for `..` paths, symbolic links, and duplicate triggers or aliases.
+  Unknown frontmatter keys already in a file are preserved.
+- The `writeDirectory` configuration option. The catalog now reports each
+  snippet's `writable` state and the write directory, so the panel can show
+  read-only snippets instead of failing a save.
+
+### Changed
+
+- The Snippets panel follows the Shelf direction: a warm canvas, a two-column
+  grid of snippet cards showing the trigger, kind and tags, and the editor as
+  a sticky inspector beside the grid. Selection gets a coral edge, Delete is a
+  red-tinted button, and read-only snippets are marked `READ-ONLY` on their
+  card. Colours come from the app tokens, with warm light and dark variants.
 
 ## [0.1.4] - 2026-12-05
 

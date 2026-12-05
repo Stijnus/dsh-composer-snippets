@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "快捷片段",
-    "description": "用简短的 / 触发词把可复用的提示词、命令和示例插入输入框。片段是带有 frontmatter 的 Markdown 文件，放在 ~/.dsh/snippets 和插件自带的 snippets 目录中，文件的 trigger 就是斜杠名称。输入 / 后从“Snippets”分组选择一行，或输入 /trigger 后按空格插入。插入只填充草稿，不会直接发送；插入时会展开 {{date}}、{{time}}、{{datetime}} 和 {{weekday}} 占位符。与内置命令同名且被内置命令占用的触发词不会被片段覆盖。"
+    "description": "把常用的提示词、命令和示例片段通过简短的 / 触发词插入输入框。片段是带 frontmatter 的 Markdown 文件，放在 ~/.dsh/snippets 和插件自带的 snippets 目录；文件名即斜杠触发词。输入 / 从 Snippets 分组选择，或输入 /触发词后按空格。也可从左侧栏打开 Snippets，新建、编辑、复制或删除片段文件。插入只填充草稿，不会直接发送；插入时会展开 {{date}}、{{time}}、{{datetime}}、{{weekday}}。片段触发词不会覆盖占用同一触发词的内置命令。"
   }
 }
