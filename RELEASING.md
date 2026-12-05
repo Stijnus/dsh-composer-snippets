@@ -14,6 +14,12 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
+`0.1.3` was published from the `v0.1.3` tag by
+`.github/workflows/release.yml` using npm trusted publishing on 2026-12-05
+(workflow run `47521221966`). `latest` points at `0.1.3`; registry shasum
+`c4d8168007aa36b0d2094705d6ff20a9f634e11e`, and npm reports a SLSA provenance
+attestation.
+
 `0.1.2` was published from the `v0.1.2` tag by
 `.github/workflows/release.yml` using npm trusted publishing on 2026-12-05
 (workflow run `47516258471`). `latest` points at `0.1.2`; registry shasum
@@ -58,8 +64,9 @@ npm trust github dsh-composer-snippets \
   --allow-publish -y
 ```
 
-Both `npm trust` commands require an interactive 2FA approval. The `v0.1.1`
-and `v0.1.2` releases published successfully through this configuration. If the
+Both `npm trust` commands require an interactive 2FA approval. The `v0.1.1`,
+`v0.1.2`, and `v0.1.3` releases published successfully through this
+configuration. If the
 trust is revoked, a tag for an unpublished version fails at the publish step
 with an authentication error until it is recreated.
 
