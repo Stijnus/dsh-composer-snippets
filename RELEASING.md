@@ -32,8 +32,9 @@ not a release and `latest` does not point at it.
 ## Trusted publishing (configured)
 
 The package trusts GitHub Actions in `Stijnus/dsh-composer-snippets` running
-`.github/workflows/release.yml` (no environment), with publish permission. The
-same configuration can be inspected or replaced with:
+`.github/workflows/release.yml` (no environment), with publish and stage-publish
+permissions (npm records both). The same configuration can be inspected or
+replaced with:
 
 ```sh
 npm trust list dsh-composer-snippets
