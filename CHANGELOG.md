@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to this package are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-05
+
+Initial release.
+
+### Added
+
+- A **Snippets** group in the composer's `/` trigger menu. Picking a row inserts
+  the snippet body at the typed trigger and leaves it editable; nothing is sent.
+- Bare-trigger expansion: `/trigger` followed by Space (or Enter on a highlighted
+  menu row) expands the snippet in place.
+- Host-side snippet catalog loaded from `~/.dsh/snippets`, the package's
+  `snippets/` folder, and optional configured directories. Directories are
+  scanned in precedence order, with `replaceDefaults` to opt out of the defaults.
+- Markdown snippet format with frontmatter: `trigger`, `aliases`, `title`,
+  `description`, `kind`, `tags`, `order`, and `enabled`; filename fallback for
+  the trigger; nested folders; empty-frontmatter and quoted-boolean handling.
+- `{{date}}`, `{{time}}`, `{{datetime}}`, and `{{weekday}}` placeholders,
+  expanded at insertion with the browser's local time.
+- `/snippets` command listing loaded triggers with aliases, searched
+  directories, and parse warnings.
+- Owner-only `GET /snippets/catalog` endpoint consumed by the browser half; the
+  page keeps a short-lived cache and logs one warning if a refresh fails.
+- Five starter snippets: `/standup`, `/review`, `/verify`, `/tests` (alias
+  `/test`), and `/explain-error` (aliases `/explain`, `/why`).
+- Tests for the frontmatter parser, directory scanning, duplicate handling,
+  ordering, catalog authorization, menu rows, insertion, and placeholders.
+
+### Fixed
+
+- Enter on a bare snippet trigger with the menu closed shows an insertion hint
+  instead of silently sending the literal trigger or silently doing nothing.
+- Duplicate relative filenames in two snippet roots no longer resolve to the
+  wrong body; catalog ids are directory-qualified and picks resolve by trigger
+  first.

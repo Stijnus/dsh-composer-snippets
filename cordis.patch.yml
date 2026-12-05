@@ -1,0 +1,17 @@
+# Composer Snippets: Markdown prompt, command, and example snippets inserted
+# from the composer with a short '/' trigger.
+#
+# By default the plugin reads ~/.dsh/snippets first and this package's own
+# snippets/ folder second. Directories configured here are scanned before
+# those defaults, so adding one does not hide them; set replaceDefaults: true
+# to use only the configured list. Earlier directories win a trigger collision.
+- insert:
+    - id: composer-snippets
+      name: dsh-composer-snippets
+      # config:
+      #   directories:
+      #     - '/absolute/path/to/a/project/.dsh/snippets'
+      #   replaceDefaults: false
+      #   maxFileBytes: 65536
+      #   maxSnippets: 500
+      #   cacheTtlMs: 1500

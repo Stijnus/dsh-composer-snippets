@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "title": {
+    "en": "Stijnus · Composer Snippets",
+    "zh": "Stijnus · 快捷片段"
+  },
+  "description": {
+    "en": "Reusable prompt, command, and example snippets for the DeepSeek Harness composer, inserted from the / menu or a short trigger.",
+    "zh": "DeepSeek Harness 输入框的可复用提示词、命令与示例片段，通过 / 菜单或简短触发词插入。"
+  },
+  "metadata": {
+    "categories": {
+      "ui-experience": {
+        "title": {
+          "en": "UI & Experience",
+          "zh": "界面与体验"
+        }
+      }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-composer-snippets",
+      "title": {
+        "en": "Snippets",
+        "zh": "快捷片段"
+      },
+      "description": {
+        "en": "Save frequently used prompts, commands, and examples as Markdown snippets, then insert them into the composer from the / menu or a short /trigger. Nothing is sent until you submit, and snippet files live in ~/.dsh/snippets.",
+        "zh": "把常用的提示词、命令和示例保存为 Markdown 片段，通过 / 菜单或简短的 / 触发词插入输入框。插入只填充草稿，片段文件放在 ~/.dsh/snippets。"
+      },
+      "author": "stijnus",
+      "homepage": "https://github.com/Stijnus/dsh-composer-snippets",
+      "repository": {
+        "url": "https://github.com/Stijnus/dsh-composer-snippets"
+      },
+      "metadata": {
+        "category": "ui-experience",
+        "keywords": [
+          "dsh",
+          "dsh-plugin",
+          "deepseek-harness",
+          "snippets",
+          "prompts",
+          "composer",
+          "slash-command",
+          "prompt-library",
+          "text-expansion",
+          "快捷片段",
+          "提示词"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796469993,
+          "source": {
+            "type": "npm",
+            "registry": "https://registry.npmjs.org/"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.3 <0.3.0-0"
+          }
+        }
+      ]
+    }
+  ]
+}

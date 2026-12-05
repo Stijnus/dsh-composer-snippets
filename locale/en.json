@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Snippets",
+    "description": "Insert reusable prompts, commands, and examples into the composer from a short / trigger. Snippets are Markdown files with frontmatter in ~/.dsh/snippets and the bundle's snippets folder; each file's trigger is its slash name. Type / and pick a row from the Snippets group, or type /trigger and press Space. Insertion only fills the draft, so nothing is sent until you submit; {{date}}, {{time}}, {{datetime}} and {{weekday}} are expanded when inserted. A snippet trigger never overrides a built-in command that claims the same token."
+  }
+}

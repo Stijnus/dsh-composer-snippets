@@ -1,0 +1,75 @@
+{
+  "name": "dsh-composer-snippets",
+  "version": "0.1.0",
+  "description": "Reusable prompt, command, and example snippets inserted into the DeepSeek Harness composer from a short / trigger",
+  "type": "module",
+  "license": "MIT",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "snippets",
+    "prompts",
+    "composer",
+    "slash-command",
+    "prompt-library",
+    "text-expansion"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "snippets/*.md",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-input-trigger"
+      ]
+    },
+    "catalog": {
+      "summary": {
+        "en": "Save frequently used prompts, commands, and examples as Markdown snippets, then insert them into the composer from the / menu or a short /trigger.",
+        "zh": "把常用的提示词、命令和示例保存为 Markdown 片段，通过 / 菜单或简短的 / 触发词插入输入框。"
+      },
+      "category": "ui"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Stijnus/dsh-composer-snippets.git"
+  },
+  "homepage": "https://github.com/Stijnus/dsh-composer-snippets#readme",
+  "bugs": {
+    "url": "https://github.com/Stijnus/dsh-composer-snippets/issues"
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.3 <0.3.0-0"
+  }
+}
