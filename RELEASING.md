@@ -18,8 +18,7 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 `.github/workflows/release.yml` using npm trusted publishing on 2026-12-05
 (workflow run `47516258471`). `latest` points at `0.1.2`; registry shasum
 `f7bb314d4a3b756e210dedebcf1b7cfb1888ad92`, and npm reports a SLSA provenance
-attestation. That run also confirmed the v5 checkout/setup-node actions and the
-absence of the Node 20 deprecation notice.
+attestation.
 
 `0.1.1` was the first CI-published release (shasum
 `03770177b5d8edb65e31f23bc2216352368cbcae`) and verified the trusted-publisher
@@ -36,6 +35,12 @@ GitHub Actions, repository `Stijnus/dsh-composer-snippets`, workflow
 
 The registry also carries npm's `0.0.0-stage` stub from package creation; it is
 not a release and `latest` does not point at it.
+
+## CI actions
+
+Both workflows use `actions/checkout@v5` and `actions/setup-node@v5`, which run
+on Node 24. The `v0.1.2` release run (`47516258471`) confirmed the v5 actions in
+CI and showed no Node 20 deprecation annotation.
 
 ## Trusted publishing (configured)
 
