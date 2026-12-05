@@ -17,7 +17,7 @@ Markdown 文件，通过简短的斜杠触发词快速插入，不用反复重�
 ## 快速开始
 
 需要 DeepSeek Harness `>=0.2.1-rc.3 <0.3.0-0`。当前版本：
-[npm 上的 `0.1.0`](https://www.npmjs.com/package/dsh-composer-snippets)。
+[npm 上的最新版本](https://www.npmjs.com/package/dsh-composer-snippets)。
 
 在桌面版或 Web 界面打开 **Plugins → Install**，填入 `dsh-composer-snippets`；
 或在终端中执行：

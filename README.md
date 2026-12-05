@@ -27,7 +27,7 @@ editable.
 ## Install
 
 Requires DeepSeek Harness `>=0.2.1-rc.3 <0.3.0-0`. Current release:
-[`0.1.0` on npm](https://www.npmjs.com/package/dsh-composer-snippets).
+[latest on npm](https://www.npmjs.com/package/dsh-composer-snippets).
 
 In the desktop app or Web GUI: **Plugins → Install**, enter
 `dsh-composer-snippets`. Or from a terminal with a DSH profile:

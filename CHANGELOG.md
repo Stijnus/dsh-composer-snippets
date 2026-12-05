@@ -6,6 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
+### Changed
+
+- Documentation-only release: npm is now the primary install path in the
+  English and Chinese READMEs, and the repository homepage points at the npm
+  package page.
+- Tagged releases publish through npm trusted publishing, so the workflow
+  needs no stored token and the published tarball carries a provenance
+  attestation.
+
 ## [0.1.0] - 2026-12-05
 
 Initial release.
