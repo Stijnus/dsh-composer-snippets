@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-05
+
+### Changed
+
+- Release and test workflows now use `actions/checkout@v5` and
+  `actions/setup-node@v5`, which run on Node 24 and resolve the Node 20
+  deprecation notice. This is a CI-only patch; plugin behavior is unchanged.
+
 ## [0.1.1] - 2026-12-05
 
 ### Changed
