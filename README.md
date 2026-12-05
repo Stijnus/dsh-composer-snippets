@@ -158,9 +158,10 @@ Unknown `{{...}}` tokens are left untouched.
 
 ### Starter snippets
 
-The package ships five examples: `/standup`, `/review`, `/verify`, `/tests`
-(alias `/test`), and `/explain-error` (aliases `/explain`, `/why`). Copy them
-into `~/.dsh/snippets` and edit freely, or add new files there.
+The package ships seven examples: `/standup`, `/review`, `/verify`, `/tests`
+(alias `/test`), `/explain-error` (aliases `/explain`, `/why`), `/wrap-up`
+(aliases `/wrap`, `/wu`), and `/explain-this`. Copy them into `~/.dsh/snippets`
+and edit freely, or add new files there.
 
 ### File format rules
 

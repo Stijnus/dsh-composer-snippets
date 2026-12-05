@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-05
+
+### Added
+
+- Two more starter snippets: `/wrap-up` (aliases `/wrap`, `/wu`) summarizes the
+  session with change, open, and next sections; `/explain-this` explains a file
+  or diff in plain language with path and line citations. Both ship in the
+  package's `snippets/` folder alongside the existing five examples.
+
 ## [0.1.3] - 2026-12-05
 
 ### Fixed

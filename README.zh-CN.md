@@ -130,9 +130,9 @@ YAML 一致，空白后的 `#` 会开始注释，值里含 `#` 时请加引号
 
 ### 示例与限制
 
-随包提供五个示例：`/standup`、`/review`、`/verify`、`/tests`（别名 `/test`）、
-`/explain-error`（别名 `/explain`、`/why`）。可复制到 `~/.dsh/snippets` 后自由
-修改。
+随包提供七个示例：`/standup`、`/review`、`/verify`、`/tests`（别名 `/test`）、
+`/explain-error`（别名 `/explain`、`/why`）、`/wrap-up`（别名 `/wrap`、`/wu`）、
+`/explain-this`。可复制到 `~/.dsh/snippets` 后自由修改。
 
 - 单个文件最大 64 KiB，最多 500 个片段，最多四层子目录。
 - 空正文、不可用触发词和超限文件会被跳过并在 `/snippets` 中显示警告。
