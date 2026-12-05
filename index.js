@@ -28,11 +28,20 @@ const CATALOG_PATH = '/snippets/catalog'
 /** Package directory, used only to locate the bundled example snippets. */
 const BUNDLE_DIR = fileURLToPath(new URL('.', import.meta.url))
 
+/** Absolute `DSH_HOME` for this process. */
+function resolveDshHome() {
+  const configured = process.env.DSH_HOME
+  if (typeof configured === 'string' && configured.trim() !== '') return configured
+  return join(homedir(), '.dsh')
+}
+
 /** Directory scanned first, then the bundle's own starter examples. */
-const DEFAULT_DIRECTORIES = [
-  join(homedir(), '.dsh', 'snippets'),
-  join(BUNDLE_DIR, 'snippets'),
-]
+function defaultSnippetDirectories() {
+  return [
+    join(resolveDshHome(), 'snippets'),
+    join(BUNDLE_DIR, 'snippets'),
+  ]
+}
 
 /** Structural limits that keep a malformed tree from stalling the host. */
 const LIMITS = {
@@ -105,11 +114,12 @@ export function resolveSnippetDirectories(config) {
   const configured = Array.isArray(config?.directories) ? config.directories : []
   const replaceDefaults = config?.replaceDefaults === true
   const entries = configured.filter(entry => typeof entry === 'string' && entry.trim() !== '')
+  const defaults = defaultSnippetDirectories()
   const ordered = entries.length === 0
-    ? DEFAULT_DIRECTORIES
+    ? defaults
     : replaceDefaults
       ? entries
-      : [...entries, ...DEFAULT_DIRECTORIES]
+      : [...entries, ...defaults]
   const seen = new Set()
   const directories = []
   for (const entry of ordered) {
@@ -118,7 +128,7 @@ export function resolveSnippetDirectories(config) {
     seen.add(directory)
     directories.push(directory)
   }
-  return directories.length > 0 ? directories : [...DEFAULT_DIRECTORIES]
+  return directories.length > 0 ? directories : defaults
 }
 
 /** Expand the two supported tilde spellings against the OS home. */

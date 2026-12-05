@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The default personal snippets directory now follows `$DSH_HOME` instead of
+  always assuming `~/.dsh`.
+- Enter no longer waits on or fails against an unavailable snippet catalog:
+  with no catalog loaded, a slash submission falls through to the normal
+  message path instead of surfacing a snippets error.
+
 ## [0.1.2] - 2026-12-05
 
 ### Changed

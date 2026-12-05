@@ -128,6 +128,13 @@ test('the source registers on the slash trigger as its own menu group', () => {
   assert.equal(typeof source.warm, 'function')
 })
 
+test('Enter falls through when the catalog has never loaded', async () => {
+  assert.equal(
+    await source.matchEnter({ sessionId: 'session-1' }, '/standup', new AbortController().signal),
+    undefined,
+  )
+})
+
 test('candidate rows expose triggers, titles, and descriptions in order', async () => {
   const rows = await source.candidates({ sessionId: 'session-1' }, { query: '' })
   assert.deepEqual(rows.map(row => row.name), ['standup', 'review', 'verify', 'second'])
@@ -196,13 +203,16 @@ test('a bare trigger expands on Space', () => {
   assert.equal(source.matchSpace({ sessionId: 'session-1' }, '/'), undefined)
 })
 
-test('Enter refuses a bare snippet token instead of silently sending it', async () => {
+test('Enter refuses a loaded snippet token instead of silently sending it', async () => {
   const signal = new AbortController().signal
   await assert.rejects(
     source.matchEnter({ sessionId: 'session-1' }, '  /standup  ', signal),
     /is a snippet.*press Space/,
   )
 
+  const aborted = new AbortController()
+  aborted.abort()
+  assert.equal(await source.matchEnter({ sessionId: 'session-1' }, '/standup', aborted.signal), undefined)
   assert.equal(await source.matchEnter({ sessionId: 'session-1' }, '/standup please', signal), undefined)
   assert.equal(await source.matchEnter({ sessionId: 'session-1' }, '/nope', signal), undefined)
   assert.equal(await source.matchEnter({ sessionId: 'session-1' }, 'plain text', signal), undefined)

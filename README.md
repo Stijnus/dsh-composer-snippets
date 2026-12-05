@@ -62,8 +62,9 @@ https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/market-inde
 
 Insertion formats the body as plain text in the current draft and leaves the
 caret at the end. A bare `/trigger` followed by Enter with the menu closed is
-not inserted by the installed submit machine; it shows a hint instead of
-silently sending the literal trigger to the model.
+not inserted by the installed submit machine; once the catalog is loaded it
+shows a hint instead of silently sending the literal trigger. If the catalog
+has not loaded yet, Enter falls through as a normal message.
 
 Command names win over snippet triggers where the built-in command claims the
 token: a snippet called `model` still appears in the Snippets group, but
@@ -197,9 +198,10 @@ last good catalog and logs one console warning.
   rows.
 - Space insertion accepts the bare token only; `/standup extra text` falls
   through to a normal message.
-- Enter with the menu closed shows an insertion hint instead of expanding,
-  because the installed submit machine applies only command claims from Enter
-  adjudication.
+- Enter with the menu closed shows an insertion hint for a loaded trigger
+  instead of expanding, because the installed submit machine applies only
+  command claims from Enter adjudication; a cold catalog falls through as a
+  normal message.
 - Placeholders are limited to the four listed values; there is no cursor
   placeholder or selected-text substitution.
 - Trigger collisions with built-in commands and skills are not detected ahead

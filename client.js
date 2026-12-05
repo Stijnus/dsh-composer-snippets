@@ -185,29 +185,23 @@ window.__ModuleLoader__.load({
         const snippet = exactSnippet(token)
         return snippet === undefined ? undefined : { text: expandBody(snippet.body) }
       },
-      async matchEnter(_session, line) {
+      async matchEnter(_session, line, signal) {
         const trimmed = String(line ?? '').trim()
-        if (!trimmed.startsWith('/')) return undefined
+        if (signal?.aborted || !trimmed.startsWith('/')) return undefined
         const rest = trimmed.slice(1)
         if (rest === '' || /\s/.test(rest)) return undefined
-        await readCatalog()
+        // A cold catalog must not delay or block an ordinary submission: with
+        // no catalog, nothing can be classified as a snippet, so let the
+        // normal message path handle the line.
+        if (!catalogReady) return undefined
         const snippet = exactSnippet(rest)
-        if (snippet !== undefined) {
-          // The installed submit machine applies only a command claim from an
-          // Enter adjudication; a plain text outcome would be dropped. Refuse
-          // loudly instead of silently sending the literal trigger as a message.
-          throw new Error(
-            `"${trimmed}" is a snippet. Pick it from the Snippets menu, or type ${trimmed} and press Space to insert it.`,
-          )
-        }
-        if (!catalogReady) {
-          // Without a catalog an unknown token cannot be classified; keeping
-          // the draft is safer than sending a possible snippet trigger.
-          throw new Error(
-            `The snippet catalog is unavailable, so ${trimmed} was not sent. Check the Host connection and try again.`,
-          )
-        }
-        return undefined
+        if (snippet === undefined) return undefined
+        // The installed submit machine applies only a command claim from an
+        // Enter adjudication; a plain text outcome would be dropped. Refuse
+        // loudly instead of silently sending the literal trigger as a message.
+        throw new Error(
+          `"${trimmed}" is a snippet. Pick it from the Snippets menu, or type ${trimmed} and press Space to insert it.`,
+        )
       },
     }
 

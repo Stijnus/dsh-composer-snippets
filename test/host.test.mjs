@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import {
   apply,
@@ -171,6 +171,18 @@ test('resolveSnippetDirectories appends configured entries to the defaults', () 
 
   const replaced = resolveSnippetDirectories({ directories: ['/tmp/a'], replaceDefaults: true })
   assert.deepEqual(replaced, ['/tmp/a'])
+})
+
+test('resolveSnippetDirectories uses DSH_HOME for the default personal directory', () => {
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = '/tmp/dsh-home-for-snippets'
+  try {
+    const directories = resolveSnippetDirectories({})
+    assert.equal(directories[0], resolve('/tmp/dsh-home-for-snippets/snippets'))
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
 })
 
 test('loadCatalog scans nested files and resolves collisions deterministically', async () => {
