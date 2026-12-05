@@ -14,17 +14,20 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
-`0.1.0` was published to npm on 2026-12-05 from a locally authenticated publish
-(`latest` points at `0.1.0`; registry shasum
-`16d63bb710d17776441fed574e7d5c8e446d04d2`). The release workflow verifies that
-existing registry version and skips republishing when the `v0.1.0` tag is
-pushed. That local publish has no provenance attestation; later tagged releases
-published by CI do.
+`0.1.1` was published from the `v0.1.1` tag by
+`.github/workflows/release.yml` using npm trusted publishing on 2026-12-05
+(workflow run `47515724718`). `latest` points at `0.1.1`; registry shasum
+`03770177b5d8edb65e31f23bc2216352368cbcae`, and npm reports a SLSA provenance
+attestation. That run verified the trusted-publisher configuration end to end.
+
+`0.1.0` was the initial local publish (shasum
+`16d63bb710d17776441fed574e7d5c8e446d04d2`) and has no provenance attestation;
+the `v0.1.0` release workflow verified the already-published version and skipped
+republishing.
 
 Trusted publishing is configured on npm for this package (2026-12-05):
 GitHub Actions, repository `Stijnus/dsh-composer-snippets`, workflow
-`release.yml`, trust id `24ef6dc2-0256-48fe-b8bf-96c5c3333f78`. The next
-unpublished version tagged on `main` can publish from CI with no stored token.
+`release.yml`, trust id `24ef6dc2-0256-48fe-b8bf-96c5c3333f78`.
 
 The registry also carries npm's `0.0.0-stage` stub from package creation; it is
 not a release and `latest` does not point at it.
@@ -45,7 +48,8 @@ npm trust github dsh-composer-snippets \
   --allow-publish -y
 ```
 
-Both `npm trust` commands require an interactive 2FA approval. If the trust is
+Both `npm trust` commands require an interactive 2FA approval. The `v0.1.1`
+release published successfully through this configuration. If the trust is
 revoked, a tag for an unpublished version fails at the publish step with an
 authentication error until it is recreated.
 
