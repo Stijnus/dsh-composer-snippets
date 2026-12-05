@@ -1,6 +1,6 @@
 # dsh-composer-snippets · 快捷片段
 
-[English](./README.md) · [中文](./README.zh-CN.md)
+[English](../README.md) · [中文](./README.zh-CN.md)
 
 为 **DeepSeek Harness** 输入框准备的提示词、命令和示例片段库。把常用文本保存为
 Markdown 文件，通过简短的斜杠触发词快速插入，不用反复重打或翻找笔记。
@@ -189,9 +189,9 @@ YAML 一致，空白后的 `#` 会开始注释，值里含 `#` 时请加引号
 
 ## 相关链接
 
-- 英文说明（完整细节）：[README.md](./README.md)
-- 更新记录：[CHANGELOG.md](./CHANGELOG.md)
-- 发布流程：[RELEASING.md](./RELEASING.md)
+- 英文说明（完整细节）：[README.md](../README.md)
+- 更新记录：[CHANGELOG.md](../CHANGELOG.md)
+- 发布流程：[RELEASING.md](../RELEASING.md)
 
 <sub>同系列插件：[情绪板](https://github.com/Stijnus/dsh-moodboard) · [输入补全](https://github.com/Stijnus/dsh-composer-predictions) · [移动到工作区](https://github.com/Stijnus/dsh-move-to-workspace) · [工作区状态](https://github.com/Stijnus/dsh-workspace-status) · [提示词改写](https://github.com/Stijnus/dsh-prompt-optimizer)</sub>
 

@@ -1,6 +1,6 @@
 # dsh-composer-snippets
 
-[English](./README.md) · [中文](./README.zh-CN.md)
+[English](./README.md) · [中文](./docs/README.zh-CN.md)
 
 [![npm](https://img.shields.io/npm/v/dsh-composer-snippets)](https://www.npmjs.com/package/dsh-composer-snippets)
 [![test](https://github.com/Stijnus/dsh-composer-snippets/actions/workflows/test.yml/badge.svg)](https://github.com/Stijnus/dsh-composer-snippets/actions/workflows/test.yml)
