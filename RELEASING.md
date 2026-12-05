@@ -14,6 +14,11 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
+`0.2.1` was published from the `v0.2.1` tag (workflow run `47584736391`);
+registry shasum `f580e85e2d4527db5ecaa85b5360f247f6fdce7d`. It moves the
+Chinese README to `docs/README.zh-CN.md` so npm serves the English `README.md`,
+and the market indexes now point at `0.2.1`.
+
 `0.2.0` was published from the `v0.2.0` tag by
 `.github/workflows/release.yml` using npm trusted publishing on 2026-12-06
 (workflow run `47584069133`). `latest` points at `0.2.0`; registry shasum
