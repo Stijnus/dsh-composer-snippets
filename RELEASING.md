@@ -14,11 +14,16 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
-`0.1.1` was published from the `v0.1.1` tag by
+`0.1.2` was published from the `v0.1.2` tag by
 `.github/workflows/release.yml` using npm trusted publishing on 2026-12-05
-(workflow run `47515724718`). `latest` points at `0.1.1`; registry shasum
-`03770177b5d8edb65e31f23bc2216352368cbcae`, and npm reports a SLSA provenance
-attestation. That run verified the trusted-publisher configuration end to end.
+(workflow run `47516258471`). `latest` points at `0.1.2`; registry shasum
+`f7bb314d4a3b756e210dedebcf1b7cfb1888ad92`, and npm reports a SLSA provenance
+attestation. That run also confirmed the v5 checkout/setup-node actions and the
+absence of the Node 20 deprecation notice.
+
+`0.1.1` was the first CI-published release (shasum
+`03770177b5d8edb65e31f23bc2216352368cbcae`) and verified the trusted-publisher
+configuration end to end (workflow run `47515724718`).
 
 `0.1.0` was the initial local publish (shasum
 `16d63bb710d17776441fed574e7d5c8e446d04d2`) and has no provenance attestation;
@@ -49,9 +54,9 @@ npm trust github dsh-composer-snippets \
 ```
 
 Both `npm trust` commands require an interactive 2FA approval. The `v0.1.1`
-release published successfully through this configuration. If the trust is
-revoked, a tag for an unpublished version fails at the publish step with an
-authentication error until it is recreated.
+and `v0.1.2` releases published successfully through this configuration. If the
+trust is revoked, a tag for an unpublished version fails at the publish step
+with an authentication error until it is recreated.
 
 The npm web equivalent is under the package's **Settings → Trusted publishing**
 with the same repository, workflow, and no environment.
