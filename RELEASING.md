@@ -18,31 +18,38 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 (`latest` points at `0.1.0`; registry shasum
 `16d63bb710d17776441fed574e7d5c8e446d04d2`). The release workflow verifies that
 existing registry version and skips republishing when the `v0.1.0` tag is
-pushed.
+pushed. That local publish has no provenance attestation; later tagged releases
+published by CI do.
+
+Trusted publishing is configured on npm for this package (2026-12-05):
+GitHub Actions, repository `Stijnus/dsh-composer-snippets`, workflow
+`release.yml`, trust id `24ef6dc2-0256-48fe-b8bf-96c5c3333f78`. The next
+unpublished version tagged on `main` can publish from CI with no stored token.
 
 The registry also carries npm's `0.0.0-stage` stub from package creation; it is
 not a release and `latest` does not point at it.
 
-Before the next version, configure trusted publishing (next section). Until it
-exists, a tag for an unpublished version fails at the publish step with an
-authentication error.
+## Trusted publishing (configured)
 
-## One-time setup: trusted publishing
+The package trusts GitHub Actions in `Stijnus/dsh-composer-snippets` running
+`.github/workflows/release.yml` (no environment), with publish permission. The
+same configuration can be inspected or replaced with:
 
-npm must be told which repository and workflow may publish this package.
+```sh
+npm trust list dsh-composer-snippets
+# or repeat the original setup command:
+npm trust github dsh-composer-snippets \
+  --file release.yml \
+  --repository Stijnus/dsh-composer-snippets \
+  --allow-publish -y
+```
 
-1. Open <https://www.npmjs.com/package/dsh-composer-snippets> → **Settings**.
-2. Under **Trusted publishing**, add a **GitHub Actions** publisher:
-   - Organization or user: `Stijnus`
-   - Repository: `dsh-composer-snippets`
-   - Workflow filename: `release.yml`
-   - Environment: leave empty
-   - Allowed actions: enable direct `npm publish`
-3. Save. Complete the first successful publication within two days, before a
-   new publisher configuration expires.
+Both `npm trust` commands require an interactive 2FA approval. If the trust is
+revoked, a tag for an unpublished version fails at the publish step with an
+authentication error until it is recreated.
 
-Until this exists, a tag for an unpublished version fails at the publish step
-with an authentication error.
+The npm web equivalent is under the package's **Settings → Trusted publishing**
+with the same repository, workflow, and no environment.
 
 ## Cut a release
 
