@@ -12,32 +12,20 @@ Releases are tag-driven. Pushing a `vX.Y.Z` tag runs
 The workflow authenticates with npm **trusted publishing** (OIDC), so no
 `NPM_TOKEN` secret is stored in GitHub.
 
-## First release
+## Release status
 
-The package name `dsh-composer-snippets` is not published yet. npm trusted
-publishing is configured per existing package, so the very first publication is
-the exception: publish `0.1.0` locally from a signed-in account with publish
-rights.
+`0.1.0` was published to npm on 2026-12-05 from a locally authenticated publish
+(`latest` points at `0.1.0`; registry shasum
+`16d63bb710d17776441fed574e7d5c8e446d04d2`). The release workflow verifies that
+existing registry version and skips republishing when the `v0.1.0` tag is
+pushed.
 
-```sh
-# Confirm the name is still available (404).
-npm view dsh-composer-snippets version
+The registry also carries npm's `0.0.0-stage` stub from package creation; it is
+not a release and `latest` does not point at it.
 
-# Test and inspect what npm will receive.
-npm test
-npm pack --dry-run
-
-# First publication (npm login and 2FA required).
-npm publish --access public
-```
-
-After npm has the package, configure trusted publishing (next section) and
-push the `v0.1.0` tag. The release workflow sees the existing version and skips
-republishing, so it still verifies the registry state and earlier tag/package
-consistency.
-
-If npm later offers a pending publisher for a package that does not exist yet,
-that can replace the manual first publish, but do not assume it is available.
+Before the next version, configure trusted publishing (next section). Until it
+exists, a tag for an unpublished version fails at the publish step with an
+authentication error.
 
 ## One-time setup: trusted publishing
 

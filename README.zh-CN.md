@@ -16,21 +16,20 @@ Markdown 文件，通过简短的斜杠触发词快速插入，不用反复重�
 
 ## 快速开始
 
-需要 DeepSeek Harness `>=0.2.1-rc.3 <0.3.0-0`。
+需要 DeepSeek Harness `>=0.2.1-rc.3 <0.3.0-0`。当前版本：
+[npm 上的 `0.1.0`](https://www.npmjs.com/package/dsh-composer-snippets)。
 
-首次 npm 发布前，从本地检出安装：
-
-```sh
-dsh plugin --profile <名称> add /absolute/path/to/dsh-composer-snippets
-```
-
-也可以在桌面版或 Web 界面打开 **Plugins → Add plugin**，填入本目录的绝对路径，
-然后刷新页面。
-
-npm 发布后：
+在桌面版或 Web 界面打开 **Plugins → Install**，填入 `dsh-composer-snippets`；
+或在终端中执行：
 
 ```sh
 dsh plugin --profile <名称> add dsh-composer-snippets
+```
+
+然后刷新页面（新的浏览器端代码需要刷新一次）。开发时也可以链接本地检出：
+
+```sh
+dsh plugin --profile <名称> add /absolute/path/to/dsh-composer-snippets
 ```
 
 在 **Plugins → Discover → Index sources** 中加入插件市场索引：

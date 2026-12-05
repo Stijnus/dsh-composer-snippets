@@ -26,21 +26,21 @@ editable.
 
 ## Install
 
-Requires DeepSeek Harness `>=0.2.1-rc.3 <0.3.0-0`.
+Requires DeepSeek Harness `>=0.2.1-rc.3 <0.3.0-0`. Current release:
+[`0.1.0` on npm](https://www.npmjs.com/package/dsh-composer-snippets).
 
-From a checkout (available before the first npm release):
-
-```sh
-dsh plugin --profile <name> add /absolute/path/to/dsh-composer-snippets
-```
-
-Or in the desktop app or Web GUI: **Plugins → Add plugin**, enter the absolute
-path to this directory, then refresh the page.
-
-After the first npm release:
+In the desktop app or Web GUI: **Plugins → Install**, enter
+`dsh-composer-snippets`. Or from a terminal with a DSH profile:
 
 ```sh
 dsh plugin --profile <name> add dsh-composer-snippets
+```
+
+Then refresh the page (a new browser half needs one reload). A linked source
+checkout also works while developing:
+
+```sh
+dsh plugin --profile <name> add /absolute/path/to/dsh-composer-snippets
 ```
 
 Or add the plugin market index in **Plugins → Discover → Index sources**:
