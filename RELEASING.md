@@ -14,6 +14,14 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
+`0.2.0` was published from the `v0.2.0` tag by
+`.github/workflows/release.yml` using npm trusted publishing on 2026-12-06
+(workflow run `47584069133`). `latest` points at `0.2.0`; registry shasum
+`d0527e1f1acb5034131709a7f19d9c9f8abb4979`, and npm reports a SLSA provenance
+attestation. The GitHub release `v0.2.0` carries the exact npm tarball, and the
+suite market index in `Stijnus/dsh-composer-predictions` lists this plugin at
+`0.2.0`.
+
 `0.1.3` was published from the `v0.1.3` tag by
 `.github/workflows/release.yml` using npm trusted publishing on 2026-12-05
 (workflow run `47521221966`). `latest` points at `0.1.3`; registry shasum
