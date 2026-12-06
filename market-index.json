@@ -54,8 +54,8 @@
       },
       "versions": [
         {
-          "version": "0.2.2",
-          "publishTimestamp": 1796552182,
+          "version": "0.2.3",
+          "publishTimestamp": 1796553950,
           "source": {
             "type": "npm",
             "registry": "https://registry.npmjs.org/"
