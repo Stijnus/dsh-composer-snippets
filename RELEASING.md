@@ -14,6 +14,12 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
+`0.2.2` was published from the `v0.2.2` tag (workflow run `47637417527`);
+registry shasum `96b8b79615b2c4dd23cb100f786aff12335b27eb`, and npm reports a
+SLSA provenance attestation. It fixes snippet file ids, hand-written frontmatter
+preservation, duplicated kind/order, and the atomic-save temporary name, and
+adds the ESLint gate to CI.
+
 `0.2.1` was published from the `v0.2.1` tag (workflow run `47584736391`);
 registry shasum `f580e85e2d4527db5ecaa85b5360f247f6fdce7d`. It moves the
 Chinese README to `docs/README.zh-CN.md` so npm serves the English `README.md`,
