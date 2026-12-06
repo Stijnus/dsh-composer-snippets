@@ -21,17 +21,42 @@ const specification = loads[0]
 assert.equal(specification.id, 'dsh-composer-snippets')
 
 /**
- * Minimal React surface: registration never renders, so hooks only need to
- * exist. The panel is verified in the running application.
+ * Minimal React surface. `createElement` builds a plain tree; the hooks below
+ * are a tiny runtime so the panel can be rendered directly, without react-dom.
+ * `useEffect` is a no-op: the effects only move focus, warn on unload, and warm
+ * the catalog, none of which affects the requests under test.
  */
 const React = {
   createElement: (type, props, ...children) => ({ type, props, children }),
-  useState: () => [undefined, () => {}],
+  useState,
   useEffect: () => {},
   useMemo: factory => factory(),
-  useRef: value => ({ current: value }),
+  useRef,
   useSyncExternalStore: () => 0,
   memo: component => component,
+}
+
+/** Hook slots of the current mount, in call order. */
+let hookSlots = []
+let hookCursor = 0
+let rerender = () => {}
+
+function useState(initial) {
+  const slot = hookCursor++
+  if (!(slot in hookSlots)) hookSlots[slot] = typeof initial === 'function' ? initial() : initial
+  const set = (next) => {
+    const value = typeof next === 'function' ? next(hookSlots[slot]) : next
+    if (Object.is(value, hookSlots[slot])) return
+    hookSlots[slot] = value
+    rerender()
+  }
+  return [hookSlots[slot], set]
+}
+
+function useRef(initial) {
+  const slot = hookCursor++
+  if (!(slot in hookSlots)) hookSlots[slot] = { current: initial }
+  return hookSlots[slot]
 }
 
 const clientModule = specification.factory(
@@ -50,6 +75,8 @@ const catalogPayload = {
   version: 1,
   directories: [{ path: '/tmp/snippets', exists: true, files: 4 }],
   warnings: [],
+  writeDirectory: '/tmp/snippets',
+  writable: true,
   snippets: [
     {
       id: 'standup',
@@ -60,6 +87,7 @@ const catalogPayload = {
       kind: 'prompt',
       tags: ['daily'],
       order: 10,
+      writable: true,
       body: 'Today is {{date}} and it is {{weekday}}.\nStatus: green.',
     },
     {
@@ -316,5 +344,181 @@ test('the panel ships the same copy in English and Chinese', () => {
   const placeholders = text => (String(text).match(/\{(\w+)\}/g) ?? []).sort()
   for (const key of Object.keys(en)) {
     assert.deepEqual(placeholders(zh[key]), placeholders(en[key]), `placeholders differ for ${key}`)
+  }
+})
+
+// -------------------------------------------------------------------------
+// Panel rendering
+//
+// The page component is rendered directly through the mini hooks runtime. Child
+// components (fields, icons) stay unrendered, which is enough to drive the
+// panel's state machine and observe the requests it sends.
+// -------------------------------------------------------------------------
+
+/** The page component the plugin registered in the `main` slot. */
+const pageEntry = registrations.find(item => item.options.name === 'main')
+
+/** Latest rendered tree; a state update redraws it through `rerender`. */
+let panelTree = null
+
+/** Mount the panel on fresh hook slots and return its first tree. */
+function renderPanel() {
+  const draw = () => {
+    hookCursor = 0
+    panelTree = pageEntry.component({ t: key => key })
+    return panelTree
+  }
+  hookSlots = []
+  rerender = draw
+  return draw()
+}
+
+/** Walk an element tree without rendering child components. */
+function walk(node, visit) {
+  if (node === null || node === undefined || node === false) return
+  if (Array.isArray(node)) {
+    for (const child of node) walk(child, visit)
+    return
+  }
+  if (typeof node !== 'object') return
+  visit(node)
+  for (const child of node.children ?? []) walk(child, visit)
+}
+
+/** All visible text in an element tree. */
+function textOf(node) {
+  if (typeof node === 'string') return node
+  if (node === null || node === undefined || node === false) return ''
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  if (typeof node !== 'object') return ''
+  return (node.children ?? []).map(textOf).join('')
+}
+
+/** First button whose text equals `label`. */
+function findButton(tree, label) {
+  let found
+  walk(tree, (node) => {
+    if (found === undefined && node.type === 'button' && textOf(node).trim() === label) found = node
+  })
+  return found
+}
+
+/** First snippet card whose text mentions `title`. */
+function findCard(tree, title) {
+  let found
+  walk(tree, (node) => {
+    if (found !== undefined) return
+    if (node.type === 'button' && node.props?.className === 'dsh-snip-card' && textOf(node).includes(title)) {
+      found = node
+    }
+  })
+  return found
+}
+
+/** Let the panel's awaited requests and their state updates finish. */
+async function settle() {
+  for (let round = 0; round < 3; round += 1) await new Promise(resolve => setTimeout(resolve, 0))
+}
+
+/** Replace fetch for one test and record every request it receives. */
+function captureRequests(respond) {
+  const original = globalThis.fetch
+  const requests = []
+  globalThis.fetch = async (url, init) => {
+    const body = init?.body === undefined ? undefined : JSON.parse(init.body)
+    requests.push({ url, body })
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return respond(url, body)
+      },
+    }
+  }
+  return {
+    requests,
+    restore() {
+      globalThis.fetch = original
+    },
+  }
+}
+
+test('the panel renders the loaded catalog and its empty state', () => {
+  const tree = renderPanel()
+  assert.notEqual(findCard(tree, 'Daily standup'), undefined)
+  assert.match(textOf(tree), /emptyTitle/)
+})
+
+test('Save sends the kind and order the panel loaded', async () => {
+  renderPanel()
+  findCard(panelTree, 'Daily standup').props.onClick()
+  const save = findButton(panelTree, 'save')
+  assert.notEqual(save, undefined)
+
+  const { requests, restore } = captureRequests(() => ({ ok: true, id: 'standup', catalog: catalogPayload }))
+  try {
+    save.props.onClick()
+    await settle()
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].url, '/snippets/save')
+    assert.deepEqual(requests[0].body, {
+      id: 'standup',
+      trigger: 'standup',
+      title: 'Daily standup',
+      description: 'Summarize yesterday, today, and blockers',
+      aliases: 'su',
+      tags: 'daily',
+      kind: 'prompt',
+      order: 10,
+      body: 'Today is {{date}} and it is {{weekday}}.\nStatus: green.',
+    })
+  } finally {
+    restore()
+  }
+})
+
+test('Duplicating a read-only snippet keeps its kind and order', async () => {
+  renderPanel()
+  // `verify` carries kind "command" and is read-only, so it offers Duplicate.
+  findCard(panelTree, 'Verify build').props.onClick()
+  const duplicate = findButton(panelTree, 'duplicate')
+  assert.notEqual(duplicate, undefined)
+  duplicate.props.onClick()
+
+  const save = findButton(panelTree, 'save')
+  assert.notEqual(save, undefined)
+  const { requests, restore } = captureRequests(() => ({ ok: true, id: '0:verify-copy.md', catalog: catalogPayload }))
+  try {
+    save.props.onClick()
+    await settle()
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].url, '/snippets/save')
+    assert.equal(requests[0].body.id, undefined)
+    assert.equal(requests[0].body.trigger, 'verify-copy')
+    assert.equal(requests[0].body.kind, 'command')
+    assert.equal(requests[0].body.order, 30)
+  } finally {
+    restore()
+  }
+})
+
+test('Delete asks for confirmation and sends the snippet id', async () => {
+  renderPanel()
+  findCard(panelTree, 'Daily standup').props.onClick()
+  const remove = findButton(panelTree, 'delete')
+  assert.notEqual(remove, undefined)
+  remove.props.onClick()
+
+  const confirm = findButton(panelTree, 'deleteYes')
+  assert.notEqual(confirm, undefined)
+  const { requests, restore } = captureRequests(() => ({ ok: true, catalog: catalogPayload }))
+  try {
+    confirm.props.onClick()
+    await settle()
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].url, '/snippets/delete')
+    assert.deepEqual(requests[0].body, { id: 'standup' })
+  } finally {
+    restore()
   }
 })

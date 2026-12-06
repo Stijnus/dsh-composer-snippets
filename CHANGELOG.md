@@ -4,6 +4,23 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- Catalog ids now include the `.md` extension. A file written `NOTES.MD` is
+  editable and deletable again (the old id rebuilt a lower-case `NOTES.md` that
+  does not exist on a case-sensitive filesystem), and `foo.md.md` no longer
+  shares the id of `foo.md`, so deleting one can no longer remove the other.
+- Saving a snippet keeps a hand-written block scalar (`notes: |`) or a nested
+  mapping under an unknown key whole, instead of leaving the header behind
+  without its indented value.
+- Duplicating a snippet keeps its `kind` and `order`, so a copied `command` or
+  `example` starter no longer becomes a `prompt` at the default order.
+- The temporary file used by an atomic save is named per request rather than per
+  millisecond, so two simultaneous saves of one snippet cannot share it and
+  report a failed rename after replacing the file.
+
 ## 0.2.1 — 2026-12-06
 
 ### Fixed

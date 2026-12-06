@@ -13,6 +13,7 @@
  * be checked without leaving the composer.
  */
 
+import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
@@ -303,9 +304,12 @@ async function readSnippet(file, root, directoryIndex, options, warnings) {
   if (parsed.snippet === undefined) return undefined
   return {
     ...parsed.snippet,
-    // Directory index + path keeps ids distinct when two roots hold the same
-    // relative file name; clients still resolve a pick by its unique trigger.
-    id: `${directoryIndex}:${source.replace(/\.md$/i, '')}`,
+    // Directory index + relative path keeps ids distinct when two roots hold
+    // the same file name; clients still resolve a pick by its unique trigger.
+    // The extension stays in the id: stripping it would fold "NOTES.MD" and
+    // "NOTES.md" onto one id and rebuild the wrong name on a case-sensitive
+    // filesystem, and "a.md.md" onto the id that names "a.md".
+    id: `${directoryIndex}:${source}`,
     source,
     bytes: Buffer.byteLength(parsed.snippet.body, 'utf8'),
   }
@@ -576,7 +580,9 @@ function isInside(parent, child) {
 /**
  * Resolve a catalog id (`<directory index>:<relative path>`) to the file it
  * came from. Ids are client-visible, so the path is rebuilt from a scanned
- * directory and rejected unless it stays inside that directory.
+ * directory and rejected unless it stays inside that directory. The relative
+ * path keeps its real spelling; an older extension-less id still resolves by
+ * appending `.md`, though the catalog no longer produces one.
  * @returns `{ file, directory }`, or undefined for an unusable id.
  */
 export function resolveSnippetFile(options, id) {
@@ -602,7 +608,7 @@ function idOfFile(options, file) {
   const index = options.directories.findIndex(directory => isInside(directory, target))
   if (index < 0) return undefined
   const source = relative(resolve(options.directories[index]), target).split(sep).join('/')
-  return `${index}:${source.replace(/\.md$/i, '')}`
+  return `${index}:${source}`
 }
 
 /**
@@ -655,7 +661,8 @@ export async function saveSnippet(options, input) {
     description: textField(payload.description, '', 160),
     kind: textField(payload.kind, current?.kind ?? 'prompt', 32).toLowerCase(),
     tags: normalizeList(payload.tags, tag => tag.trim().toLowerCase().slice(0, 24), 20),
-    // The panel has no order control, so an update keeps the file's value.
+    // The panel has no kind or order control: it echoes the values it loaded,
+    // and an omitted field keeps the file's value instead of resetting it.
     order: payload.order === undefined && current !== undefined ? current.order : orderOf(payload.order),
     body,
   }
@@ -682,7 +689,10 @@ export async function saveSnippet(options, input) {
   }
 
   await mkdir(dirname(file), { recursive: true })
-  const temporary = `${file}.tmp-${process.pid}-${Date.now().toString(36)}`
+  // The temporary name must be unique per request, not per millisecond: two
+  // saves of one file inside the same tick would otherwise share it and the
+  // later rename would fail with ENOENT after replacing the file.
+  const temporary = `${file}.tmp-${process.pid}-${randomUUID()}`
   try {
     await writeFile(temporary, text, { encoding: 'utf8', mode: 0o600 })
     await rename(temporary, file)
@@ -737,12 +747,19 @@ function inlineList(values) {
 
 /** Quote a scalar only when the plain form could be misread. */
 function yamlValue(value) {
+  // A frontmatter scalar is one line, so control characters collapse to spaces.
+  // eslint-disable-next-line no-control-regex -- control characters are what is stripped
   const text = String(value).replace(/[\u0000-\u001f]+/g, ' ').trim()
-  if (/^[A-Za-z0-9][A-Za-z0-9 ._\/-]*$/.test(text) && text !== 'true' && text !== 'false') return text
+  if (/^[A-Za-z0-9][A-Za-z0-9 ._/-]*$/.test(text) && text !== 'true' && text !== 'false') return text
   return JSON.stringify(text)
 }
 
-/** Keep the keys this plugin does not manage so a rewrite is not destructive. */
+/**
+ * Keep the keys this plugin does not manage so a rewrite is not destructive.
+ * A top-level `key:` starts a block; every following indented line and every
+ * `- item` continues it, so a block scalar or a nested mapping is kept whole
+ * instead of leaving its header behind without its value.
+ */
 async function readPreservedLines(file) {
   let text
   try {
@@ -755,26 +772,32 @@ async function readPreservedLines(file) {
   const match = /^---[ \t]*\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/.exec(normalized)
   if (match === null) return []
   const preserved = []
-  let current
+  let keepContinuations = false
   for (const line of (match[1] ?? '').split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (trimmed === '') continue
-    const pair = /^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/.exec(trimmed)
-    if (pair !== null) {
-      current = pair[1]
-      if (!MANAGED_FIELDS.has(current)) preserved.push(line)
+    if (line.trim() === '') continue
+    const key = topLevelKeyOf(line)
+    if (key !== undefined) {
+      keepContinuations = !MANAGED_FIELDS.has(key)
+      if (keepContinuations) preserved.push(line)
       continue
     }
-    if (trimmed.startsWith('-') && current !== undefined && !MANAGED_FIELDS.has(current)) {
-      preserved.push(line)
-    }
+    // An indented value or a `-` item belongs to the top-level key above it.
+    if (keepContinuations) preserved.push(line)
   }
   return preserved
+}
+
+/** The key of an unindented `key:` line; undefined for a continuation line. */
+function topLevelKeyOf(line) {
+  if (line !== line.trimStart()) return undefined
+  const pair = /^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/.exec(line)
+  return pair === null ? undefined : pair[1]
 }
 
 /** One metadata field: single line, trimmed, clipped, with a fallback. */
 function textField(value, fallback, maximum) {
   if (typeof value !== 'string') return fallback
+  // eslint-disable-next-line no-control-regex -- control characters are what is stripped
   const text = value.replace(/[\u0000-\u001f]+/g, ' ').trim()
   return text === '' ? fallback : clip(text, maximum)
 }

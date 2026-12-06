@@ -58,8 +58,10 @@ not a release and `latest` does not point at it.
 ## CI actions
 
 Both workflows use `actions/checkout@v5` and `actions/setup-node@v5`, which run
-on Node 24. The `v0.1.2` release run (`47516258471`) confirmed the v5 actions in
-CI and showed no Node 20 deprecation annotation.
+on Node 24. The test workflow installs the locked dev dependencies with
+`npm ci`, then runs `npm run lint`, `npm test`, and `npm pack --dry-run`. The
+`v0.1.2` release run (`47516258471`) confirmed the v5 actions in CI and showed
+no Node 20 deprecation annotation.
 
 ## Trusted publishing (configured)
 
@@ -170,7 +172,7 @@ adjudication. The Host uses the `webServer`, `connection`, and `commands`
 services, and only accepts owner peers on `GET /snippets/catalog`. A Harness
 upgrade can change these contracts even within a preview series.
 
-Before tagging, run `npm test`, install the exact packed tarball in a fresh
+Before tagging, run `npm run lint` and `npm test`, install the exact packed tarball in a fresh
 profile, and check the `/` menu group, Space expansion, `/snippets`, and the
 catalog endpoint's 401/403 behavior. Keep the user's drafts and snippets
 untouched.

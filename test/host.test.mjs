@@ -234,8 +234,8 @@ test('loadCatalog sorts by order and keeps ids distinct across roots', async () 
       replaceDefaults: true,
     }))
     assert.deepEqual(catalog.snippets.map(snippet => snippet.trigger), ['beta', 'alpha'])
-    assert.equal(catalog.snippets[0].id, '1:same')
-    assert.equal(catalog.snippets[1].id, '0:same')
+    assert.equal(catalog.snippets[0].id, '1:same.md')
+    assert.equal(catalog.snippets[1].id, '0:same.md')
     assert.equal(new Set(catalog.snippets.map(snippet => snippet.id)).size, 2)
   } finally {
     await first.cleanup()
@@ -343,7 +343,7 @@ test('save creates a Markdown file in the write directory', async () => {
     assert.equal(response.statusCode, 200)
     const payload = JSON.parse(response.body)
     assert.equal(payload.ok, true)
-    assert.equal(payload.id, '0:standup')
+    assert.equal(payload.id, '0:standup.md')
     assert.equal(payload.catalog.snippets.length, 1)
     assert.equal(payload.catalog.snippets[0].trigger, 'standup')
     assert.deepEqual(payload.catalog.snippets[0].aliases, ['su', 'ds'])
@@ -369,14 +369,14 @@ test('save updates in place, renames the trigger, and keeps unknown frontmatter'
   })
   try {
     const response = await save({
-      id: '0:standup',
+      id: '0:standup.md',
       trigger: 'daily',
       title: 'Daily',
       body: 'New body',
     })
     assert.equal(response.statusCode, 200)
     const payload = JSON.parse(response.body)
-    assert.equal(payload.id, '0:standup')
+    assert.equal(payload.id, '0:standup.md')
     assert.equal(payload.catalog.snippets[0].trigger, 'daily')
 
     const text = await readFile(join(directory, 'standup.md'), 'utf8')
@@ -400,7 +400,7 @@ test('save refuses to edit a snippet outside the write directory', async () => {
     })
     const response = fakeResponse()
     await host.captured.routes['/snippets/save'].handler(postRequest({
-      id: '1:shipped',
+      id: '1:shipped.md',
       trigger: 'shipped',
       body: 'Edited',
     }), response)
@@ -414,7 +414,7 @@ test('save refuses to edit a snippet outside the write directory', async () => {
 })
 
 test('save rejects duplicate triggers and an existing file', async () => {
-  const { directory, cleanup, save } = await writeHost({
+  const { cleanup, save } = await writeHost({
     'alpha.md': '---\ntrigger: alpha\n---\nAlpha\n',
     'off.md': '---\ntrigger: off\nenabled: false\n---\nDisabled\n',
   })
@@ -482,7 +482,7 @@ test('delete removes the file and rejects unusable ids', async () => {
     const unknown = await remove({ id: '0:missing' })
     assert.equal(unknown.statusCode, 404)
 
-    const response = await remove({ id: '0:alpha' })
+    const response = await remove({ id: '0:alpha.md' })
     assert.equal(response.statusCode, 200)
     assert.deepEqual(JSON.parse(response.body).catalog.snippets, [])
     await assert.rejects(lstat(join(directory, 'alpha.md')))
@@ -545,7 +545,7 @@ test('an update keeps kind and order the panel does not edit', async () => {
     'cmd.md': '---\ntrigger: cmd\nkind: command\norder: 25\n---\nOld body\n',
   })
   try {
-    const response = await save({ id: '0:cmd', trigger: 'cmd', body: 'New body' })
+    const response = await save({ id: '0:cmd.md', trigger: 'cmd', body: 'New body' })
     assert.equal(response.statusCode, 200)
     const payload = JSON.parse(response.body)
     assert.equal(payload.catalog.snippets[0].kind, 'command')
@@ -573,5 +573,97 @@ test('a duplicate saves only after its inherited aliases are dropped', async () 
     assert.equal(JSON.parse(clean.body).catalog.snippets.length, 2)
   } finally {
     await cleanup()
+  }
+})
+
+test('a snippet whose extension is upper case stays editable and deletable', async () => {
+  const { directory, cleanup, save, remove } = await writeHost({
+    'LOUD.MD': '---\ntrigger: loud\n---\nOriginal\n',
+  })
+  try {
+    const id = '0:LOUD.MD'
+    const saved = await save({ id, trigger: 'loud', body: 'Edited' })
+    assert.equal(saved.statusCode, 200)
+    assert.equal(await readFile(join(directory, 'LOUD.MD'), 'utf8').then(text => text.includes('Edited')), true)
+
+    const removed = await remove({ id })
+    assert.equal(removed.statusCode, 200)
+    await assert.rejects(lstat(join(directory, 'LOUD.MD')))
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a delete removes the file its id names, not a shorter name with the same stem', async () => {
+  const { directory, cleanup, remove } = await writeHost({
+    'foo.md': '---\ntrigger: foo\n---\nFoo\n',
+    'foo.md.md': '---\ntrigger: footwo\n---\nFooTwo\n',
+  })
+  try {
+    const response = await remove({ id: '0:foo.md.md' })
+    assert.equal(response.statusCode, 200)
+    assert.equal(await readFile(join(directory, 'foo.md'), 'utf8'), '---\ntrigger: foo\n---\nFoo\n')
+    await assert.rejects(lstat(join(directory, 'foo.md.md')))
+  } finally {
+    await cleanup()
+  }
+})
+
+test('an update keeps a hand-written block scalar whole', async () => {
+  const { directory, cleanup, save } = await writeHost({
+    'notes.md': '---\ntrigger: notes\nowner: team\nnotes: |\n  first line\n  second line\n---\nBody\n',
+  })
+  try {
+    const response = await save({ id: '0:notes.md', trigger: 'notes', body: 'New body' })
+    assert.equal(response.statusCode, 200)
+
+    const text = await readFile(join(directory, 'notes.md'), 'utf8')
+    assert.match(text, /notes: \|\n {2}first line\n {2}second line/)
+    assert.match(text, /owner: team/)
+    assert.match(text, /New body\n$/)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a create stores the kind and order the panel echoes', async () => {
+  const { directory, cleanup, save } = await writeHost()
+  try {
+    const response = await save({
+      trigger: 'made',
+      kind: 'command',
+      order: 25,
+      body: 'Body',
+    })
+    assert.equal(response.statusCode, 200)
+    const payload = JSON.parse(response.body)
+    assert.equal(payload.catalog.snippets[0].kind, 'command')
+    assert.equal(payload.catalog.snippets[0].order, 25)
+
+    const text = await readFile(join(directory, 'made.md'), 'utf8')
+    assert.match(text, /kind: command/)
+    assert.match(text, /order: 25/)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a create makes the write directory when it does not exist yet', async () => {
+  const root = await fixture({})
+  const directory = join(root.directory, 'not', 'yet')
+  try {
+    const host = fakeHost()
+    apply(host.ctx, { directories: [directory], replaceDefaults: true })
+    const response = fakeResponse()
+    await host.captured.routes['/snippets/save'].handler(
+      postRequest({ trigger: 'first', body: 'Body' }),
+      response,
+    )
+    assert.equal(response.statusCode, 200)
+    const payload = JSON.parse(response.body)
+    assert.equal(payload.catalog.directories[0].exists, true)
+    assert.match(await readFile(join(directory, 'first.md'), 'utf8'), /Body\n$/)
+  } finally {
+    await root.cleanup()
   }
 })

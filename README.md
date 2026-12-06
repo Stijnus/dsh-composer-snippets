@@ -88,16 +88,17 @@ loaded snippet and edits the files directly:
   added by hand are preserved.
 - **Duplicate** copies a starter or project snippet into your directory so you
   can change it. Aliases are not copied because they still belong to the
-  original; files outside the write directory stay read-only and offer
-  Duplicate instead of Save.
+  original, while its kind and order are kept; files outside the write directory
+  stay read-only and offer Duplicate instead of Save.
 - **Delete** removes the file after a confirmation.
 - **⌘S / Ctrl+S** saves from anywhere on the page, and the footer marks unsaved
   changes before you switch snippets.
 
 Saving normalizes the file to the plugin's field set (`title`, `description`,
-`kind`, `tags`, `aliases`, `trigger`, `order`), so comments inside frontmatter
-are dropped. Writes are owner-only, bounded by `maxFileBytes`, and refuse `..`
-paths, symbolic links, and duplicate triggers or aliases.
+`kind`, `tags`, `aliases`, `trigger`, `order`) and keeps unknown keys with their
+indented values; a comment outside a preserved key's block is dropped. Writes
+are owner-only, bounded by `maxFileBytes`, and refuse `..` paths, symbolic
+links, and duplicate triggers or aliases.
 
 ## Snippets directory format
 
@@ -235,8 +236,9 @@ last good catalog and logs one console warning.
   placeholder or selected-text substitution.
 - The manager writes to one directory only; snippets in a project or configured
   directory are read-only there until you duplicate them.
-- Saving a snippet rewrites its frontmatter, so hand-written comments in that
-  block are not kept (unknown keys are).
+- Saving a snippet rewrites its frontmatter: an unknown key is kept together
+  with its indented value or list items, but a comment elsewhere in that block
+  is not.
 - Trigger collisions with built-in commands and skills are not detected ahead
   of time; avoid reusing their names.
 - No model-facing tool yet; snippets are a user-insertion feature.
@@ -244,17 +246,18 @@ last good catalog and logs one console warning.
 ## Development
 
 ```sh
+npm install       # dev dependencies (ESLint)
+npm run lint      # eslint . with the flat config
 npm test          # node --test
-node --check index.js
-node --check client.js
 npm pack --dry-run
 ```
 
 `test/host.test.mjs` covers frontmatter parsing, directory scanning,
-collisions, ordering, and the catalog endpoint. `test/client.test.mjs` loads
-`client.js` with a fake module loader and exercises candidate rows, direct
-trigger expansion, placeholder expansion, pick resolution, and the registered
-source object.
+collisions, ordering, the catalog endpoint, and the save/delete endpoints.
+`test/client.test.mjs` loads `client.js` with a fake module loader and exercises
+candidate rows, direct trigger expansion, placeholder expansion, pick
+resolution, the registered source object, and the Snippets panel's save,
+duplicate, and delete requests.
 
 Release flow: [RELEASING.md](RELEASING.md).
 
