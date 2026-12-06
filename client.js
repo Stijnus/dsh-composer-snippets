@@ -68,7 +68,7 @@ window.__ModuleLoader__.load({
         emptyFilter: 'No snippet matches that search.',
         readOnlyBadge: 'Read-only',
         readOnlyTitle: 'Not in your snippets folder',
-        readOnlyBody: 'This snippet comes from {source}. Duplicate it to keep an editable copy in {dir}.',
+        readOnlyBody: 'This snippet lives in {folder}. Duplicate it to keep an editable copy in {dir}.',
         readOnlyHint: 'This snippet is read-only — duplicate it to keep your edits.',
         duplicate: 'Duplicate',
         save: 'Save',
@@ -130,7 +130,7 @@ window.__ModuleLoader__.load({
         emptyFilter: '没有匹配的片段。',
         readOnlyBadge: '只读',
         readOnlyTitle: '不在你的片段目录中',
-        readOnlyBody: '该片段来自 {source}。可复制一份到 {dir} 后编辑。',
+        readOnlyBody: '该片段位于 {folder}。可复制一份到 {dir} 后编辑。',
         readOnlyHint: '该片段为只读——复制一份后再保存修改。',
         duplicate: '复制一份',
         save: '保存',
@@ -385,12 +385,16 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Shorten a directory for the header without hiding where files land. */
+    /** Shorten a directory without hiding which one it is or starting mid-word. */
     function shortPath(path) {
       if (typeof path !== 'string' || path === '') return ''
-      if (/(^|\/)\.dsh\/snippets$/.test(path)) return '~/.dsh/snippets'
+      if (/(^|[\\/])\.dsh[\\/]snippets$/.test(path)) return '~/.dsh/snippets'
       if (path.length <= 52) return path
-      return `…${path.slice(-49)}`
+      // Cut at a separator: a raw slice would show "…b/Deepseek Plugins/…".
+      const tail = path.slice(-49)
+      const cut = tail.search(/[\\/]/)
+      const visible = cut >= 0 && cut < tail.length - 1 ? tail.slice(cut + 1) : tail
+      return `…/${visible}`
     }
 
     /** Tags of one catalog row, already trimmed by the Host. */
@@ -415,6 +419,7 @@ window.__ModuleLoader__.load({
         order: typeof snippet.order === 'number' ? snippet.order : 1000,
         writable: snippet.writable === true,
         source: snippet.source ?? '',
+        folder: typeof snippet.folder === 'string' ? snippet.folder : '',
       }
     }
 
@@ -432,6 +437,7 @@ window.__ModuleLoader__.load({
         order: 1000,
         writable: true,
         source: '',
+        folder: '',
       }
     }
 
@@ -752,6 +758,7 @@ window.__ModuleLoader__.load({
           id: null,
           writable: true,
           source: '',
+          folder: '',
           trigger,
           // Inherited aliases belong to the original and would be refused as
           // duplicates; the copy starts with none.
@@ -1058,7 +1065,7 @@ window.__ModuleLoader__.load({
               { className: 'dsh-snip-banner', role: 'note' },
               h('strong', null, t('readOnlyTitle')),
               h('p', null, t('readOnlyBody', {
-                source: draft.source === '' ? '…' : draft.source,
+                folder: draft.folder === '' ? '…' : shortPath(draft.folder),
                 dir: shortPath(catalog.writeDirectory),
               })),
             )

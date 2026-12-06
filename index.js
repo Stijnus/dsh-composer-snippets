@@ -225,7 +225,14 @@ export async function loadCatalog(options) {
         triggerOwners.set(alias, snippet.source)
         aliases.push(alias)
       }
-      snippets.push({ ...snippet, aliases, writable: directoryIndex === writeIndex })
+      // Carry the folder so the panel can say where a read-only snippet
+      // actually lives; `source` alone is only the file name inside it.
+      snippets.push({
+        ...snippet,
+        aliases,
+        writable: directoryIndex === writeIndex,
+        folder: directory,
+      })
     }
   }
 

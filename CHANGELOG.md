@@ -4,6 +4,15 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+- The read-only banner names the folder a snippet comes from instead of
+  repeating its file name, so a bundled starter points at the plugin's snippets
+  folder rather than saying "this snippet comes from verify.md". Long folder
+  paths are shortened at a path separator, so they never start mid-word.
+
 ## 0.2.2 — 2026-12-06
 
 ### Changed

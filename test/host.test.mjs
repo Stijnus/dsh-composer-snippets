@@ -237,6 +237,9 @@ test('loadCatalog sorts by order and keeps ids distinct across roots', async () 
     assert.equal(catalog.snippets[0].id, '1:same.md')
     assert.equal(catalog.snippets[1].id, '0:same.md')
     assert.equal(new Set(catalog.snippets.map(snippet => snippet.id)).size, 2)
+    // Each row names the root it was read from, so the panel can show it.
+    assert.equal(catalog.snippets[0].folder, second.directory)
+    assert.equal(catalog.snippets[1].folder, first.directory)
   } finally {
     await first.cleanup()
     await second.cleanup()

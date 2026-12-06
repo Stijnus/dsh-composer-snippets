@@ -110,6 +110,7 @@ const catalogPayload = {
       kind: 'command',
       tags: ['quality'],
       order: 30,
+      folder: '/opt/snippets-bundle/snippets',
       body: 'Run the full verification pass.',
     },
     {
@@ -362,10 +363,10 @@ const pageEntry = registrations.find(item => item.options.name === 'main')
 let panelTree = null
 
 /** Mount the panel on fresh hook slots and return its first tree. */
-function renderPanel() {
+function renderPanel(t = key => key) {
   const draw = () => {
     hookCursor = 0
-    panelTree = pageEntry.component({ t: key => key })
+    panelTree = pageEntry.component({ t })
     return panelTree
   }
   hookSlots = []
@@ -475,6 +476,20 @@ test('Save sends the kind and order the panel loaded', async () => {
   } finally {
     restore()
   }
+})
+
+test('the read-only banner names the folder, not the file, and clears on Duplicate', () => {
+  const { en } = localeRegistrations[0].dictionaries
+  renderPanel(key => en[key] ?? key)
+  findCard(panelTree, 'Verify build').props.onClick()
+
+  const banner = textOf(panelTree)
+  assert.match(banner, /Not in your snippets folder/)
+  assert.match(banner, /\/opt\/snippets-bundle\/snippets/)
+  assert.doesNotMatch(banner, /verify\.md/)
+
+  findButton(panelTree, 'Duplicate').props.onClick()
+  assert.doesNotMatch(textOf(panelTree), /Not in your snippets folder/)
 })
 
 test('Duplicating a read-only snippet keeps its kind and order', async () => {

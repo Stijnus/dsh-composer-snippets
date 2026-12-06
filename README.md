@@ -21,7 +21,7 @@ editable.
   snippet body, ready to edit and send.
 - **Manage in the app** — open **Snippets** in the left sidebar to create,
   edit, duplicate, or delete the Markdown files; the starter set stays
-  read-only.
+  read-only, and the page names the folder it lives in.
 - **Your files** — snippets are plain Markdown with frontmatter in
   `~/.dsh/snippets`; no database, no sync.
 - **No model calls** — insertion is local, and the plugin makes no model
@@ -88,8 +88,9 @@ loaded snippet and edits the files directly:
   added by hand are preserved.
 - **Duplicate** copies a starter or project snippet into your directory so you
   can change it. Aliases are not copied because they still belong to the
-  original, while its kind and order are kept; files outside the write directory
-  stay read-only and offer Duplicate instead of Save.
+  original, while its kind and order are kept. Files outside the write directory
+  stay read-only and offer Duplicate instead of Save, and the page names the
+  folder each one lives in.
 - **Delete** removes the file after a confirmation.
 - **⌘S / Ctrl+S** saves from anywhere on the page, and the footer marks unsaved
   changes before you switch snippets.
@@ -234,8 +235,9 @@ last good catalog and logs one console warning.
   normal message.
 - Placeholders are limited to the four listed values; there is no cursor
   placeholder or selected-text substitution.
-- The manager writes to one directory only; snippets in a project or configured
-  directory are read-only there until you duplicate them.
+- The manager writes to one directory only. Snippets in a project or configured
+  directory are read-only there; the page names their folder, and you must
+  Duplicate before editing them.
 - Saving a snippet rewrites its frontmatter: an unknown key is kept together
   with its indented value or list items, but a comment elsewhere in that block
   is not.
