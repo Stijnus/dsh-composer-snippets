@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## 0.2.2 — 2026-12-06
 
+### Changed
+
+- **The panel follows the harness theme.** Surfaces, borders, radii and the
+  accent now resolve from the Harness design tokens (`--dsw-alias-*`,
+  `--dsw-radius-*`, `--ds-font-family-code`) instead of the plugin's own tan
+  canvas and coral accent. The primary action uses
+  `--dsw-alias-brand-primary`, which is monochrome by design, and the page
+  canvas reads `--dsw-alias-bg-base` like every other harness page, so the
+  panel matches the surrounding chrome in light and dark.
+
 ### Fixed
 
 - Catalog ids now include the `.md` extension. A file written `NOTES.MD` is
