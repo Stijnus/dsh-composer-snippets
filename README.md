@@ -46,7 +46,7 @@ sidebar, and the `/` menu gains a **Snippets** group.
 
 ## Install
 
-Requires Harness `>=0.2.1-rc.3 <0.3.0-0`; the plugin runs in the desktop app
+Requires Harness `>=0.2.1-rc.3 <0.4.0-0`; the plugin runs in the desktop app
 and the Web GUI.
 
 In the **DeepSeek Harness desktop app or Web GUI**: **Plugins → Add plugin**, enter
