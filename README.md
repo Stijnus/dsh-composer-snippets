@@ -348,6 +348,10 @@ Open **Snippets → Ideas** and press **Find snippets**.
   history scanning, with prompts clipped before they reach the model. Every
   limit is configurable.
 
+![Ideas results from a sanitized demo library: two recurring-prompt drafts and three prompt patterns](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas-results.jpg?v=0.3.0)
+
+<sub>An example run from a sanitized demo library: two **Prompts you keep writing** drafts and three **Patterns to try next** cards. Every card carries the full body, trigger, and Save / Review & edit controls.</sub>
+
 **Privacy and cost.** The request goes through the same configured model route
 as a normal turn, so your provider's charges for that call apply. Prompt text is
 sent only when you press the button; the result is not written to a session log
