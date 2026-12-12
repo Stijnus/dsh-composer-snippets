@@ -14,6 +14,12 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
+`0.3.0` was published from the `v0.3.0` tag (workflow run `48976563211`);
+registry shasum `16a17e56c4e580b43ea97e84fcb89a8e106b62f5`, and npm reports a
+SLSA provenance attestation naming `release.yml`. The GitHub Release carries
+the exact npm tarball `dsh-composer-snippets-0.3.0.tgz`. It adds the Ideas tab,
+library consolidation, the page scroll fix, and ships three starter snippets.
+
 `0.2.2` was published from the `v0.2.2` tag (workflow run `47637417527`);
 registry shasum `96b8b79615b2c4dd23cb100f786aff12335b27eb`, and npm reports a
 SLSA provenance attestation. It fixes snippet file ids, hand-written frontmatter
