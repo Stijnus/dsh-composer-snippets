@@ -16,3 +16,15 @@
       #   maxFileBytes: 65536
       #   maxSnippets: 500
       #   cacheTtlMs: 1500
+      #   # The Ideas tab: one model call over the last day of prompts.
+      #   suggest:
+      #     provider: deepseek-account   # optional; set both or neither
+      #     model: deepseek-flash
+      #     windowHours: 24
+      #     maxSessions: 40
+      #     maxPrompts: 150
+      #     maxReused: 6
+      #     maxIdeas: 6
+      #     maxCleanup: 2
+      #     maxOutputTokens: 3000
+      #     timeoutMs: 60000

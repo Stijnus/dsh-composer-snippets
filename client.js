@@ -29,6 +29,13 @@ window.__ModuleLoader__.load({
     const CATALOG_PATH = '/snippets/catalog'
     const SAVE_PATH = '/snippets/save'
     const DELETE_PATH = '/snippets/delete'
+    const SUGGEST_PATH = '/snippets/suggest'
+    /** Fallback review window when the Host catalog does not name one. */
+    const DEFAULT_SUGGEST_HOURS = 24
+    /** Candidate sessions sent to the Host; the Host reads them newest first. */
+    const SUGGEST_MAX_SESSIONS = 40
+    /** The Host reads history plus one model call; leave room for both. */
+    const SUGGEST_TIMEOUT_MS = 110_000
     /** Local cache window; the Host rescans when this expires. */
     const CACHE_MS = 1500
     /** Row bound for one menu open. */
@@ -105,6 +112,46 @@ window.__ModuleLoader__.load({
         warnings: '{count} file warnings',
         loading: 'Loading snippets…',
         readOnlySave: 'Saving is off because {dir} is not scanned.',
+        tabLibrary: 'Library',
+        tabIdeas: 'Ideas',
+        ideaEyebrow: 'PROMPT COACH',
+        ideaTitle: 'Turn recent prompts into snippets',
+        ideaBody: 'Review the prompts you sent in the last 24 hours. The model groups what you repeat and proposes prompt patterns you have not tried.',
+        ideaPrivacy: 'This request sends recent prompt text to your configured model. Nothing is saved until you choose a snippet.',
+        ideaScope: 'Last {hours} hours · all workspaces',
+        ideaRecent: '{count} recent sessions',
+        ideaAnalyze: 'Find snippets',
+        ideaAnalyzeAgain: 'Analyze again',
+        ideaAnalyzing: 'Reading recent prompts and asking the model…',
+        ideaCtaHint: 'One model call. You review every draft before it is saved.',
+        ideaTimeout: 'The model took too long. Try again.',
+        ideaNoHistory: 'No prompts in the last 24 hours',
+        ideaNoHistoryBody: 'Send a message or two in any workspace, then come back and analyze again.',
+        ideaStats: '{sessions} sessions · {prompts} prompts · {unique} unique',
+        ideaSummary: 'WHAT YOU DO MOST',
+        ideaReusedTitle: 'Prompts you keep writing',
+        ideaReusedBody: 'Recurring prompts, ready to save as one snippet.',
+        ideaIdeasTitle: 'Patterns to try next',
+        ideaIdeasBody: 'New prompt shapes for the work you already do.',
+        ideaUses: '{count}×',
+        ideaMerges: 'Combines {triggers}',
+        ideaMergeBadge: 'MERGE',
+        ideaCleanupTitle: 'Consolidate the library',
+        ideaCleanupBody: 'Overlapping snippets, combined into one replacement.',
+        ideaWhy: 'Why this',
+        ideaSave: 'Save',
+        ideaSaving: 'Saving…',
+        ideaSavedBadge: 'Saved',
+        ideaSaved: 'Saved /{trigger}',
+        ideaSaveError: 'Could not save: {message}',
+        ideaEdit: 'Review & edit',
+        ideaDraftLoaded: 'Draft loaded — review it, then save.',
+        ideaError: 'Could not build suggestions: {message}',
+        ideaNoModel: 'The model or session history is unavailable in this build.',
+        ideaEmpty: 'The model found no clear patterns yet.',
+        ideaCached: 'Cached result',
+        ideaGenerated: 'Generated {time}',
+        ideaTruncated: 'Stopped early to stay fast; not every session was read.',
       },
       zh: {
         panel: '快捷片段',
@@ -167,6 +214,46 @@ window.__ModuleLoader__.load({
         warnings: '{count} 条文件警告',
         loading: '正在载入片段…',
         readOnlySave: '未启用保存：{dir} 未被扫描。',
+        tabLibrary: '片段库',
+        tabIdeas: '灵感',
+        ideaEyebrow: '提示词教练',
+        ideaTitle: '把最近的提示词变成片段',
+        ideaBody: '回顾你最近 24 小时发过的提示词：模型会归纳你反复使用的内容，并建议尚未尝试的提示词模式。',
+        ideaPrivacy: '本次请求会把最近的提示词文本发送给你配置的模型；在你选择片段之前不会保存任何内容。',
+        ideaScope: '最近 {hours} 小时 · 所有工作区',
+        ideaRecent: '{count} 个最近会话',
+        ideaAnalyze: '查找片段',
+        ideaAnalyzeAgain: '重新分析',
+        ideaAnalyzing: '正在读取最近提示词并询问模型…',
+        ideaCtaHint: '仅一次模型调用。每份草稿都由你确认后才会保存。',
+        ideaTimeout: '模型响应超时，请重试。',
+        ideaNoHistory: '最近 24 小时没有提示词',
+        ideaNoHistoryBody: '在任意工作区发送一两条消息，然后回来重新分析。',
+        ideaStats: '{sessions} 个会话 · {prompts} 条提示词 · {unique} 条不同',
+        ideaSummary: '你最常做的事',
+        ideaReusedTitle: '你反复写的提示词',
+        ideaReusedBody: '这些重复出现的提示词可以合并成一个片段。',
+        ideaIdeasTitle: '接下来可以尝试的模式',
+        ideaIdeasBody: '围绕你现有的工作，提供新的提示词写法。',
+        ideaUses: '{count} 次',
+        ideaMerges: '合并 {triggers}',
+        ideaMergeBadge: '合并',
+        ideaCleanupTitle: '整合片段库',
+        ideaCleanupBody: '把重叠的片段合并成一个替代版本。',
+        ideaWhy: '为什么推荐',
+        ideaSave: '保存',
+        ideaSaving: '保存中…',
+        ideaSavedBadge: '已保存',
+        ideaSaved: '已保存 /{trigger}',
+        ideaSaveError: '保存失败：{message}',
+        ideaEdit: '查看并编辑',
+        ideaDraftLoaded: '草稿已载入——确认后再保存。',
+        ideaError: '无法生成建议：{message}',
+        ideaNoModel: '此版本无法使用模型或会话历史。',
+        ideaEmpty: '模型暂时没有发现明显模式。',
+        ideaCached: '缓存结果',
+        ideaGenerated: '生成于 {time}',
+        ideaTruncated: '为保证速度提前停止，未读取全部会话。',
       },
     }
 
@@ -177,6 +264,7 @@ window.__ModuleLoader__.load({
       warnings: [],
       writeDirectory: '',
       writable: false,
+      suggestHours: DEFAULT_SUGGEST_HOURS,
     }
     /** 0 means "never fetched"; a future value delays the next retry after a failure. */
     let fetchedAt = 0
@@ -198,6 +286,11 @@ window.__ModuleLoader__.load({
         warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
         writeDirectory: typeof payload.writeDirectory === 'string' ? payload.writeDirectory : '',
         writable: payload.writable === true,
+        suggestHours: typeof payload.suggestHours === 'number'
+          && payload.suggestHours >= 1
+          && payload.suggestHours <= 168
+          ? payload.suggestHours
+          : DEFAULT_SUGGEST_HOURS,
       }
       fetchedAt = Date.now()
       catalogReady = true
@@ -445,7 +538,7 @@ window.__ModuleLoader__.load({
      * Drafts outlive one mount: switching sidebar sections unmounts the page,
      * and returning to it should not silently drop unsaved edits.
      */
-    let panelMemory = { selectedId: null, draft: null, baseline: null }
+    let panelMemory = { selectedId: null, draft: null, baseline: null, tab: 'library' }
 
     /** Field-by-field comparison used for the unsaved-changes guard. */
     function draftKey(draft) {
@@ -480,6 +573,51 @@ window.__ModuleLoader__.load({
     function kindOf(snippet) {
       const raw = typeof snippet.kind === 'string' ? snippet.kind.trim().toLowerCase() : ''
       return KIND_ORDER.includes(raw) ? raw : 'other'
+    }
+
+    /** Stable empty Session store used when the slot does not supply the hook. */
+    const EMPTY_SESSIONS = Object.freeze({})
+
+    /** Call a standard slot selector hook, or read the fallback directly. */
+    function useStandard(hook, selector, fallback) {
+      return typeof hook === 'function' ? hook(selector) : selector(fallback)
+    }
+
+    /**
+     * Sessions with prompt activity inside the review window, newest first.
+     * Subagent children are excluded: their prompts are delegated tasks, not
+     * the user's own composer messages.
+     * @param byId - Session list rows keyed by id.
+     * @param now - render-time clock, in epoch milliseconds.
+     * @returns candidate `{ id, title, updatedAt }` rows.
+     */
+    function recentSessionsOf(byId, now, hours = DEFAULT_SUGGEST_HOURS) {
+      const cutoff = now - hours * 60 * 60 * 1000
+      const rows = []
+      if (byId === null || typeof byId !== 'object') return rows
+      for (const [id, row] of Object.entries(byId)) {
+        if (row === null || typeof row !== 'object') continue
+        if (row.origin === 'subagent') continue
+        if (typeof row.updatedAt !== 'number' || row.updatedAt < cutoff) continue
+        rows.push({
+          id,
+          title: typeof row.displayTitle === 'string' ? row.displayTitle : '',
+          updatedAt: row.updatedAt,
+        })
+      }
+      rows.sort((left, right) => right.updatedAt - left.updatedAt)
+      return rows.slice(0, SUGGEST_MAX_SESSIONS)
+    }
+
+    /** Local clock text for one analysis timestamp. */
+    function generatedTime(value) {
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return ''
+      try {
+        return date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+      } catch {
+        return ''
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -569,6 +707,29 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function IconSpark(props) {
+      const size = typeof props.size === 'number' ? props.size : 12
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 12 12', 'aria-hidden': 'true', focusable: 'false' },
+        h('path', {
+          d: 'M6 1.4 7.1 4.4 10.1 5.5 7.1 6.6 6 9.6 4.9 6.6 1.9 5.5 4.9 4.4 Z',
+          stroke: 'currentColor',
+          strokeWidth: 1.1,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          fill: 'none',
+        }),
+        h('path', {
+          d: 'M9.5 8.4v2.1M8.4 9.5h2.2',
+          stroke: 'currentColor',
+          strokeWidth: 1.1,
+          strokeLinecap: 'round',
+          fill: 'none',
+        }),
+      )
+    }
+
     // -------------------------------------------------------------------------
     // Panel
     // -------------------------------------------------------------------------
@@ -610,6 +771,292 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /**
+     * The Ideas tab: one explicit AI review of recent prompts, with every
+     * draft shown before it is saved.
+     * @param props - translator, view state, recent sessions, and actions.
+     */
+    function IdeasPane(props) {
+      const { t, view, recent, hours, onAnalyze, onEdit, onSave, savingKey, savedTriggers } = props
+      const loading = view.phase === 'loading'
+      const data = view.phase === 'ready' || view.phase === 'empty' ? view.data : null
+      const saved = new Set(Array.isArray(savedTriggers) ? savedTriggers : [])
+      const stats = data?.stats
+      const reused = Array.isArray(data?.reused) ? data.reused : []
+      const ideas = Array.isArray(data?.ideas) ? data.ideas : []
+      const cleanup = Array.isArray(data?.cleanup) ? data.cleanup : []
+
+      const hero = h(
+        'article',
+        { className: 'dsh-snip-idea-hero' },
+        h(
+          'div',
+          { className: 'dsh-snip-idea-hero-text' },
+          h('span', { className: 'dsh-snip-eyebrow' }, t('ideaEyebrow')),
+          h('h2', { className: 'dsh-snip-idea-title' }, t('ideaTitle')),
+          h('p', { className: 'dsh-snip-idea-copy' }, t('ideaBody')),
+          h(
+            'div',
+            { className: 'dsh-snip-idea-scope-row' },
+            h('span', { className: 'dsh-snip-idea-scope' }, t('ideaScope', { hours })),
+            recent.length === 0
+              ? null
+              : h('span', { className: 'dsh-snip-idea-scope' }, t('ideaRecent', { count: recent.length })),
+          ),
+          h('p', { className: 'dsh-snip-idea-privacy' }, t('ideaPrivacy')),
+        ),
+        h(
+          'div',
+          { className: 'dsh-snip-idea-hero-actions' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'dsh-snip-btn dsh-snip-btn--primary',
+              disabled: loading,
+              onClick: () => onAnalyze(data !== null),
+            },
+            h(IconSpark, { size: 13 }),
+            loading
+              ? t('ideaAnalyzing')
+              : data === null
+                ? t('ideaAnalyze')
+                : t('ideaAnalyzeAgain'),
+          ),
+          h('span', { className: 'dsh-snip-idea-hint' }, t('ideaCtaHint')),
+        ),
+      )
+
+      const notices = []
+      if (loading) {
+        notices.push(h(
+          'p',
+          { key: 'loading', className: 'dsh-snip-idea-loading', role: 'status' },
+          h('span', { className: 'dsh-snip-spinner', 'aria-hidden': 'true' }),
+          t('ideaAnalyzing'),
+        ))
+      }
+      if (view.phase === 'error') {
+        notices.push(h(
+          'div',
+          { key: 'error', className: 'dsh-snip-idea-error', role: 'alert' },
+          h('p', null, t('ideaError', { message: view.message })),
+          h(
+            'button',
+            { type: 'button', className: 'dsh-snip-btn', onClick: () => onAnalyze(true) },
+            t('retry'),
+          ),
+        ))
+      }
+
+      let results = null
+      if (data !== null && view.phase === 'empty') {
+        results = h(
+          'div',
+          { className: 'dsh-snip-idea-empty' },
+          h('h3', null, t('ideaNoHistory')),
+          h('p', null, t('ideaNoHistoryBody')),
+        )
+      } else if (data !== null) {
+        const generated = generatedTime(data.generatedAt)
+        const meta = []
+        if (stats !== undefined) {
+          meta.push(h(
+            'span',
+            { key: 'stats', className: 'dsh-snip-idea-stat' },
+            t('ideaStats', {
+              sessions: stats.sessions ?? 0,
+              prompts: stats.prompts ?? 0,
+              unique: stats.unique ?? 0,
+            }),
+          ))
+        }
+        if (generated !== '') {
+          meta.push(h(
+            'span',
+            { key: 'generated', className: 'dsh-snip-idea-stat' },
+            t('ideaGenerated', { time: generated }),
+          ))
+        }
+        if (data.cached === true) {
+          meta.push(h('span', { key: 'cached', className: 'dsh-snip-idea-stat' }, t('ideaCached')))
+        }
+        const body = []
+        if (stats?.truncated === true) {
+          body.push(h(
+            'p',
+            { key: 'truncated', className: 'dsh-snip-idea-note' },
+            t('ideaTruncated'),
+          ))
+        }
+        if (typeof data.summary === 'string' && data.summary !== '') {
+          body.push(h(
+            'div',
+            { key: 'summary', className: 'dsh-snip-idea-summary' },
+            h('span', { className: 'dsh-snip-eyebrow' }, t('ideaSummary')),
+            h('p', null, data.summary),
+          ))
+        }
+        body.push(h(
+          'div',
+          { key: 'sections', className: 'dsh-snip-idea-sections' },
+          reused.length === 0
+            ? null
+            : h(
+              'section',
+              { className: 'dsh-snip-idea-section', 'aria-labelledby': 'dsh-snip-reused-title' },
+              h(
+                'header',
+                { className: 'dsh-snip-idea-section-head' },
+                h(
+                  'div',
+                  null,
+                  h('h3', { id: 'dsh-snip-reused-title' }, t('ideaReusedTitle')),
+                  h('p', null, t('ideaReusedBody')),
+                ),
+                h('span', { className: 'dsh-snip-idea-count' }, `${reused.length}`),
+              ),
+              h(
+                'div',
+                { className: 'dsh-snip-idea-grid' },
+                reused.map(item => ideaCard(item, 'reused')),
+              ),
+            ),
+          ideas.length === 0
+            ? null
+            : h(
+              'section',
+              { className: 'dsh-snip-idea-section', 'aria-labelledby': 'dsh-snip-ideas-title' },
+              h(
+                'header',
+                { className: 'dsh-snip-idea-section-head' },
+                h(
+                  'div',
+                  null,
+                  h('h3', { id: 'dsh-snip-ideas-title' }, t('ideaIdeasTitle')),
+                  h('p', null, t('ideaIdeasBody')),
+                ),
+                h('span', { className: 'dsh-snip-idea-count' }, `${ideas.length}`),
+              ),
+              h(
+                'div',
+                { className: 'dsh-snip-idea-grid' },
+                ideas.map(item => ideaCard(item, 'ideas')),
+              ),
+            ),
+          cleanup.length === 0
+            ? null
+            : h(
+              'section',
+              { className: 'dsh-snip-idea-section', 'aria-labelledby': 'dsh-snip-cleanup-title' },
+              h(
+                'header',
+                { className: 'dsh-snip-idea-section-head' },
+                h(
+                  'div',
+                  null,
+                  h('h3', { id: 'dsh-snip-cleanup-title' }, t('ideaCleanupTitle')),
+                  h('p', null, t('ideaCleanupBody')),
+                ),
+                h('span', { className: 'dsh-snip-idea-count' }, `${cleanup.length}`),
+              ),
+              h(
+                'div',
+                { className: 'dsh-snip-idea-grid' },
+                cleanup.map(item => ideaCard(item, 'cleanup')),
+              ),
+            ),
+          cleanup.length === 0 && reused.length === 0 && ideas.length === 0
+            ? h('p', { className: 'dsh-snip-idea-empty' }, t('ideaEmpty'))
+            : null,
+        ))
+        results = h(
+          'div',
+          { className: 'dsh-snip-idea-results' },
+          h('div', { className: 'dsh-snip-idea-meta' }, meta),
+          body,
+        )
+      }
+
+      /**
+       * One draft card. Reused cards lead with how often the prompt appeared;
+       * idea cards lead with the lens that produced them.
+       */
+      function ideaCard(item, section) {
+        const isSaved = saved.has(item.trigger)
+        const isSaving = savingKey === item.key
+        return h(
+          'article',
+          { key: item.key, className: 'dsh-snip-idea-card' },
+          h(
+            'div',
+            { className: 'dsh-snip-idea-card-top' },
+            h('code', { className: 'dsh-snip-trigger' }, `/${item.trigger}`),
+            h(
+              'span',
+              { className: 'dsh-snip-idea-badge' },
+              section === 'reused'
+                ? t('ideaUses', { count: item.uses ?? 1 })
+                : section === 'cleanup' ? t('ideaMergeBadge') : (item.lens ?? 'other'),
+            ),
+          ),
+          h('h4', { className: 'dsh-snip-idea-card-title' }, item.title),
+          item.description !== ''
+            ? h('p', { className: 'dsh-snip-idea-card-desc' }, item.description)
+            : null,
+          Array.isArray(item.examples) && item.examples.length > 0
+            ? h('blockquote', { className: 'dsh-snip-idea-quote' }, `“${item.examples[0]}”`)
+            : null,
+          typeof item.why === 'string' && item.why !== ''
+            ? h(
+              'p',
+              { className: 'dsh-snip-idea-why' },
+              h('span', null, t('ideaWhy')),
+              ` ${item.why}`,
+            )
+            : null,
+          Array.isArray(item.merges) && item.merges.length > 0
+            ? h(
+              'p',
+              { className: 'dsh-snip-idea-merges' },
+              h('span', null, t('ideaMerges', {
+                triggers: item.merges.map(name => `/${name}`).join(', '),
+              })),
+            )
+            : null,
+          h('div', { className: 'dsh-snip-idea-body', title: item.body }, item.body),
+          h(
+            'div',
+            { className: 'dsh-snip-idea-actions' },
+            h(
+              'button',
+              { type: 'button', className: 'dsh-snip-btn dsh-snip-btn--ghost', onClick: () => onEdit(item) },
+              t('ideaEdit'),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dsh-snip-btn dsh-snip-btn--primary',
+                disabled: isSaved || savingKey !== null,
+                onClick: () => onSave(item),
+              },
+              h(IconCheck, { size: 12 }),
+              isSaved ? t('ideaSavedBadge') : isSaving ? t('ideaSaving') : t('ideaSave'),
+            ),
+          ),
+        )
+      }
+
+      return h(
+        'div',
+        { className: 'dsh-snip-ideas' },
+        hero,
+        notices.length === 0 ? null : h('div', { className: 'dsh-snip-idea-notices' }, notices),
+        results,
+      )
+    }
+
     /** The Snippets manager page registered in the `main` slot. */
     function SnippetsPage(props) {
       const t = translatorFor(props)
@@ -618,17 +1065,29 @@ window.__ModuleLoader__.load({
       const [selectedId, setSelectedId] = useState(panelMemory.selectedId)
       const [draft, setDraft] = useState(panelMemory.draft)
       const [baseline, setBaseline] = useState(panelMemory.baseline)
+      const [tab, setTab] = useState(panelMemory.tab === 'ideas' ? 'ideas' : 'library')
       const [query, setQuery] = useState('')
       const [status, setStatus] = useState(null)
       const [busy, setBusy] = useState(false)
       const [errors, setErrors] = useState({})
       const [confirmDelete, setConfirmDelete] = useState(false)
       const [confirmDiscard, setConfirmDiscard] = useState(null)
+      const [ideaView, setIdeaView] = useState({ phase: 'idle' })
+      const [savingKey, setSavingKey] = useState(null)
+      const [savedTriggers, setSavedTriggers] = useState([])
       const triggerRef = useRef(null)
       const safeConfirmRef = useRef(null)
       const deleteButtonRef = useRef(null)
       const focusTrigger = useRef(false)
       const focusDelete = useRef(false)
+
+      // The main slot supplies this hook. Without it (older shells, tests),
+      // the Host still falls back to sessions created inside the window.
+      const sessionsById = useStandard(props?.useSessions, state => state?.byId ?? EMPTY_SESSIONS, EMPTY_SESSIONS)
+      const recent = useMemo(
+        () => recentSessionsOf(sessionsById, Date.now(), catalog.suggestHours),
+        [sessionsById, catalog.suggestHours],
+      )
 
       // Opening the panel is a good moment to pick up files edited outside it.
       useEffect(() => {
@@ -642,10 +1101,10 @@ window.__ModuleLoader__.load({
         if (node !== null && typeof node.focus === 'function') node.focus()
       })
 
-      // Keep the draft for the next mount, and warn before closing the tab.
+      // Keep the draft and tab for the next mount, and warn before closing the tab.
       useEffect(() => {
-        panelMemory = { selectedId, draft, baseline }
-      }, [selectedId, draft, baseline])
+        panelMemory = { selectedId, draft, baseline, tab }
+      }, [selectedId, draft, baseline, tab])
 
       const snippets = catalog.snippets
       const visible = useMemo(() => filterSnippets(snippets, query), [snippets, query])
@@ -692,9 +1151,12 @@ window.__ModuleLoader__.load({
       function startNew() {
         if (busy) return
         if (dirty) {
+          // The confirmation lives in the editor, so show that tab first.
+          setTab('library')
           setConfirmDiscard({ action: 'new' })
           return
         }
+        setTab('library')
         focusTrigger.current = true
         open(blankDraft())
       }
@@ -719,6 +1181,10 @@ window.__ModuleLoader__.load({
         if (pending.action === 'new') {
           open(blankDraft())
           focusTrigger.current = true
+          return
+        }
+        if (pending.action === 'idea') {
+          openIdea(pending.item)
           return
         }
         const target = catalog.snippets.find(snippet => snippet.id === pending.id)
@@ -768,6 +1234,112 @@ window.__ModuleLoader__.load({
         open(next)
         focusTrigger.current = true
         setStatus({ kind: 'ok', text: t('duplicated') })
+      }
+
+      /** Load one generated draft into the library editor. */
+      function openIdea(item) {
+        setTab('library')
+        open({
+          id: null,
+          trigger: item.trigger,
+          title: item.title,
+          description: item.description,
+          aliases: '',
+          tags: Array.isArray(item.tags) ? item.tags.join(', ') : '',
+          body: item.body,
+          kind: 'prompt',
+          order: 1000,
+          writable: true,
+          source: '',
+          folder: '',
+        })
+        focusTrigger.current = true
+        setStatus({ kind: 'ok', text: t('ideaDraftLoaded') })
+      }
+
+      /** Open a generated draft without dropping unsaved editor changes. */
+      function editIdea(item) {
+        if (busy) return
+        if (draft !== null && dirty) {
+          // The discard prompt is part of the library editor.
+          setTab('library')
+          setConfirmDiscard({ action: 'idea', item })
+          return
+        }
+        openIdea(item)
+      }
+
+      /** Save one generated draft directly, without opening the editor. */
+      async function saveIdea(item) {
+        if (savingKey !== null) return
+        setSavingKey(item.key)
+        setStatus(null)
+        try {
+          const response = await fetch(SAVE_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              trigger: item.trigger,
+              title: item.title,
+              description: item.description,
+              tags: Array.isArray(item.tags) ? item.tags : [],
+              kind: 'prompt',
+              body: item.body,
+            }),
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok || payload?.ok !== true) {
+            throw new Error(typeof payload?.message === 'string' ? payload.message : `HTTP ${response.status}`)
+          }
+          if (payload.catalog !== undefined) applyCatalog(payload.catalog)
+          setSavedTriggers(previous => previous.includes(item.trigger) ? previous : [...previous, item.trigger])
+          setStatus({ kind: 'ok', text: t('ideaSaved', { trigger: item.trigger }) })
+        } catch (error) {
+          setStatus({ kind: 'error', text: t('ideaSaveError', { message: messageOf(error) }) })
+        } finally {
+          setSavingKey(null)
+        }
+      }
+
+      /** Ask the Host for one review of the prompts in the last day. */
+      async function analyzeIdeas(refresh) {
+        if (ideaView.phase === 'loading') return
+        setIdeaView({ phase: 'loading' })
+        setStatus(null)
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), SUGGEST_TIMEOUT_MS)
+        try {
+          const response = await fetch(SUGGEST_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              sessionIds: recent.map(row => row.id),
+              hours: catalog.suggestHours,
+              refresh: refresh === true,
+            }),
+            signal: controller.signal,
+          })
+          const payload = await response.json().catch(() => ({}))
+          if (!response.ok || payload?.ok !== true) {
+            const unavailable = payload?.error === 'llm-unavailable'
+              || payload?.error === 'session-query-unavailable'
+              || payload?.error === 'no-route'
+            const message = unavailable
+              ? t('ideaNoModel')
+              : payload?.error === 'timeout'
+                ? t('ideaTimeout')
+                : typeof payload?.message === 'string' ? payload.message : `HTTP ${response.status}`
+            throw new Error(message)
+          }
+          setIdeaView({ phase: payload.empty === true ? 'empty' : 'ready', data: payload })
+        } catch (error) {
+          setIdeaView({
+            phase: 'error',
+            message: controller.signal.aborted ? t('ideaTimeout') : messageOf(error),
+          })
+        } finally {
+          clearTimeout(timer)
+        }
       }
 
       async function save() {
@@ -923,6 +1495,40 @@ window.__ModuleLoader__.load({
             h(IconPlus, { size: 12 }),
             t('newSnippet'),
           ),
+        ),
+      )
+
+      const tabBar = h(
+        'div',
+        { className: 'dsh-snip-tabs', role: 'tablist', 'aria-label': t('title') },
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            className: `dsh-snip-tab${tab === 'library' ? ' dsh-snip-tab--active' : ''}`,
+            'aria-selected': tab === 'library' ? 'true' : 'false',
+            onClick: () => {
+              setTab('library')
+              setStatus(null)
+            },
+          },
+          t('tabLibrary'),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            className: `dsh-snip-tab${tab === 'ideas' ? ' dsh-snip-tab--active' : ''}`,
+            'aria-selected': tab === 'ideas' ? 'true' : 'false',
+            onClick: () => {
+              setTab('ideas')
+              setStatus(null)
+            },
+          },
+          h(IconSpark, { size: 11 }),
+          t('tabIdeas'),
         ),
       )
 
@@ -1221,7 +1827,7 @@ window.__ModuleLoader__.load({
         {
           className: 'dsh-snip-page',
           'aria-label': t('panel'),
-          'aria-busy': busy ? 'true' : undefined,
+          'aria-busy': busy || ideaView.phase === 'loading' ? 'true' : undefined,
           onKeyDown,
         },
         h('style', null, PAGE_CSS),
@@ -1234,6 +1840,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'dsh-snip-inner' },
           header,
+          tabBar,
           catalogError === true
             ? h(
               'div',
@@ -1252,8 +1859,24 @@ window.__ModuleLoader__.load({
             : h('p', {
               className: `dsh-snip-status${status.kind === 'error' ? ' dsh-snip-status--error' : ''}`,
             }, status.text),
-          warnings,
-          h('div', { className: 'dsh-snip-body' }, list, editor),
+          tab === 'library'
+            ? h(
+              'div',
+              { className: 'dsh-snip-library' },
+              warnings,
+              h('div', { className: 'dsh-snip-body' }, list, editor),
+            )
+            : h(IdeasPane, {
+              t,
+              view: ideaView,
+              recent,
+              hours: catalog.suggestHours,
+              onAnalyze: analyzeIdeas,
+              onEdit: editIdea,
+              onSave: saveIdea,
+              savingKey,
+              savedTriggers,
+            }),
         ),
       )
     }
@@ -1297,8 +1920,10 @@ window.__ModuleLoader__.load({
   --snip-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 18px 40px rgba(0, 0, 0, 0.06);
   box-sizing: border-box;
   display: flex; flex: 1 1 auto; flex-direction: column;
-  width: 100%; min-height: 100%;
+  width: 100%; height: 100%; min-height: 0;
   margin: 0; padding: 0;
+  overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--snip-canvas);
   color: var(--dsw-alias-label-primary);
   font-size: 13px; line-height: 1.5;
@@ -1332,6 +1957,27 @@ window.__ModuleLoader__.load({
 .dsh-snip-title { margin: 0; font-size: 25px; font-weight: 660; line-height: 1.12; letter-spacing: -0.03em; }
 .dsh-snip-sub { margin: 3px 0 0; color: var(--snip-ink-2); font-size: 12.4px; overflow-wrap: anywhere; }
 .dsh-snip-head-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.dsh-snip-tabs {
+  display: inline-flex; align-self: flex-start; gap: 3px;
+  max-width: 100%; padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--snip-line); border-radius: 999px;
+  background: var(--snip-inset);
+}
+.dsh-snip-tab {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 15px;
+  border: 0; border-radius: 999px;
+  background: transparent; color: var(--snip-ink-2);
+  font-size: 12px; font-weight: 550; line-height: 1; white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+.dsh-snip-tab:hover { color: var(--dsw-alias-label-primary); }
+.dsh-snip-tab--active {
+  background: var(--snip-card); color: var(--dsw-alias-label-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 16px rgba(0, 0, 0, 0.05);
+}
 
 /* Buttons */
 .dsh-snip-btn {
@@ -1409,6 +2055,7 @@ window.__ModuleLoader__.load({
 .dsh-snip-confirm-text { font-size: 12px; color: var(--snip-ink-2); }
 
 /* Body: cards + inspector */
+.dsh-snip-library { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; }
 .dsh-snip-body {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(430px, 500px);
   gap: 18px; align-items: start;
@@ -1541,6 +2188,126 @@ window.__ModuleLoader__.load({
 }
 .dsh-snip-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsh-snip-foot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+/* Ideas */
+.dsh-snip-ideas { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1120px; min-width: 0; }
+.dsh-snip-idea-hero {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 22px; align-items: end;
+  padding: 24px 26px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  border-radius: var(--dsw-radius-xl);
+  background:
+    radial-gradient(120% 150% at 100% 0%, var(--snip-accent-tint), transparent 58%),
+    var(--snip-card);
+  box-shadow: var(--snip-shadow);
+}
+.dsh-snip-idea-title { margin: 4px 0 7px; font-size: 22px; font-weight: 650; line-height: 1.16; letter-spacing: -0.026em; }
+.dsh-snip-idea-copy { max-width: 640px; margin: 0; color: var(--snip-ink-2); font-size: 12.6px; line-height: 1.55; }
+.dsh-snip-idea-scope-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dsh-snip-idea-scope {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px;
+  border: 1px solid var(--snip-line); border-radius: 999px;
+  background: var(--snip-card); color: var(--snip-ink-2);
+  font-size: 10.4px; font-weight: 550; white-space: nowrap;
+}
+.dsh-snip-idea-privacy { max-width: 620px; margin: 9px 0 0; color: var(--snip-ink-3); font-size: 10.6px; line-height: 1.5; }
+.dsh-snip-idea-hero-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+.dsh-snip-idea-hint { max-width: 230px; color: var(--snip-ink-3); font-size: 10.2px; line-height: 1.4; text-align: right; }
+.dsh-snip-idea-notices { display: flex; flex-direction: column; gap: 10px; }
+.dsh-snip-idea-loading {
+  display: flex; align-items: center; gap: 9px; margin: 0;
+  padding: 12px 14px; border: 1px solid var(--snip-line); border-radius: var(--dsw-radius-md);
+  background: var(--snip-card); color: var(--snip-ink-2); font-size: 12.2px;
+}
+.dsh-snip-spinner {
+  flex: none; width: 13px; height: 13px;
+  border: 2px solid var(--snip-line-strong); border-top-color: var(--snip-accent);
+  border-radius: 50%; animation: dsh-snip-spin 0.8s linear infinite;
+}
+@keyframes dsh-snip-spin { to { transform: rotate(360deg); } }
+.dsh-snip-idea-error {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 34%, transparent);
+  border-radius: var(--dsw-radius-md);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, var(--snip-card));
+  color: var(--dsw-alias-state-error-primary); font-size: 12px;
+}
+.dsh-snip-idea-error p { margin: 0; overflow-wrap: anywhere; }
+.dsh-snip-idea-error .dsh-snip-btn { margin-left: auto; color: var(--dsw-alias-state-error-primary); }
+.dsh-snip-idea-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dsh-snip-idea-stat {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 10px;
+  border-radius: 999px; background: var(--snip-inset); color: var(--snip-ink-2);
+  font-size: 10.6px; font-weight: 500; white-space: nowrap;
+}
+.dsh-snip-idea-note { margin: 0; color: var(--snip-ink-3); font-size: 11px; }
+.dsh-snip-idea-summary {
+  padding: 16px 18px;
+  border: 1px solid var(--snip-line); border-left: 3px solid var(--snip-accent);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--snip-card);
+}
+.dsh-snip-idea-summary p { margin: 5px 0 0; font-size: 13.4px; font-weight: 520; line-height: 1.55; }
+.dsh-snip-idea-sections { display: flex; flex-direction: column; gap: 20px; }
+.dsh-snip-idea-section { display: flex; flex-direction: column; gap: 10px; }
+.dsh-snip-idea-section-head { display: flex; align-items: flex-end; gap: 12px; }
+.dsh-snip-idea-section-head h3 { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -0.012em; }
+.dsh-snip-idea-section-head p { margin: 3px 0 0; color: var(--snip-ink-2); font-size: 11.6px; }
+.dsh-snip-idea-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; height: 22px; margin-left: auto; padding: 0 7px;
+  border-radius: 999px; background: var(--snip-accent-tint); color: var(--snip-accent);
+  font-size: 10.6px; font-weight: 650;
+}
+.dsh-snip-idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dsh-snip-idea-card {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 16px 17px 15px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--snip-card);
+  box-shadow: var(--snip-shadow);
+}
+.dsh-snip-idea-card-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.dsh-snip-idea-badge {
+  margin-left: auto; flex: none;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--snip-inset); color: var(--snip-ink-2);
+  font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  white-space: nowrap;
+}
+.dsh-snip-idea-card-title { margin: 1px 0 0; font-size: 14px; font-weight: 620; letter-spacing: -0.01em; }
+.dsh-snip-idea-card-desc { margin: 0; color: var(--snip-ink-2); font-size: 11.8px; line-height: 1.5; }
+.dsh-snip-idea-quote {
+  margin: 0; padding: 2px 0 2px 10px;
+  border-left: 2px solid var(--snip-line-strong);
+  color: var(--snip-ink-3); font-size: 11.2px; font-style: italic; line-height: 1.5;
+}
+.dsh-snip-idea-why { margin: 0; color: var(--snip-ink-2); font-size: 11.2px; line-height: 1.5; }
+.dsh-snip-idea-why span, .dsh-snip-idea-merges span {
+  color: var(--snip-ink-3); font-size: 9.4px; font-weight: 650; letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.dsh-snip-idea-merges { margin: 0; color: var(--snip-ink-2); font-size: 11.2px; line-height: 1.5; }
+.dsh-snip-idea-body {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5;
+  overflow: hidden;
+  margin-top: 2px; padding: 10px 12px;
+  border-radius: var(--dsw-radius-md);
+  background: var(--snip-inset); color: var(--snip-ink-2);
+  font-family: var(--ds-font-family-code); font-size: 11px; line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.dsh-snip-idea-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 6px; }
+.dsh-snip-idea-actions .dsh-snip-btn { height: 32px; padding: 0 12px; font-size: 11.8px; }
+.dsh-snip-idea-actions .dsh-snip-btn--ghost { margin-right: auto; }
+.dsh-snip-idea-empty {
+  margin: 0; padding: 26px 24px;
+  border: 1px dashed var(--snip-line-strong); border-radius: var(--dsw-radius-lg);
+  color: var(--snip-ink-2); font-size: 12.2px; text-align: center;
+}
+.dsh-snip-idea-empty h3 { margin: 0 0 5px; color: var(--dsw-alias-label-primary); font-size: 14.5px; }
+.dsh-snip-idea-empty p { margin: 0; }
 .dsh-snip-empty {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 54px 24px;
@@ -1553,6 +2320,7 @@ window.__ModuleLoader__.load({
 @media (max-width: 1240px) {
   .dsh-snip-body { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: 16px; }
   .dsh-snip-inner { padding: 20px 20px 22px; }
+  .dsh-snip-idea-hero { gap: 16px; padding: 20px 22px; }
 }
 @media (max-width: 980px) {
   .dsh-snip-body { grid-template-columns: minmax(0, 1fr); }
@@ -1561,9 +2329,14 @@ window.__ModuleLoader__.load({
   .dsh-snip-fields { grid-template-columns: minmax(0, 1fr); }
   .dsh-snip-inner { padding: 18px 16px 22px; }
   .dsh-snip-title { font-size: 22px; }
+  .dsh-snip-idea-hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .dsh-snip-idea-hero-actions { align-items: flex-start; }
+  .dsh-snip-idea-hint { max-width: none; text-align: left; }
+  .dsh-snip-idea-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-snip-page * { transition: none !important; }
+  .dsh-snip-spinner { animation: none; }
 }
 `
 

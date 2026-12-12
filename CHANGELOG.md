@@ -4,6 +4,62 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- **Ideas tab.** The Snippets page now has a second tab that reads the user's
+  prompts from the last 24 hours (all workspaces), groups exact repeats, and
+  asks the configured model for reusable snippets plus prompt patterns the
+  library does not cover yet (prediction, memory, list, plan, review, debug,
+  and more). Every result is an unsaved draft: **Save** writes the generated
+  Markdown, **Review & edit** opens it in the library editor, and nothing is
+  created automatically.
+- **Owner-only `POST /snippets/suggest`.** Reads candidate sessions through
+  `ctx.sessionQuery`, strips harness-injected text and `/commands`, skips
+  subagent sessions, clips the prompt digest, and runs one auxiliary call
+  through `ctx.llm` on the app's default route (or a fixed `suggest` route).
+  Results are validated against the existing triggers and aliases, and a
+  bounded in-memory cache reuses a finished analysis for 10 minutes.
+- **Bounded history read.** At most 40 recent sessions, 150 prompts, and 20
+  seconds of history scanning per analysis, with the limits configurable under
+  `suggest` in the plugin config.
+- **Consolidated suggestions.** The model is instructed to combine overlapping
+  prompts and existing snippets into one draft instead of returning
+  near-duplicates. A draft that subsumes existing snippets carries a `merges`
+  list; the card shows it as **Combines /old-a, /old-b**. If the library itself
+  contains overlapping snippets (such as a `-copy` variant), the result adds a
+  **Consolidate the library** section with one combined replacement, capped by
+  `suggest.maxCleanup`. Saving still creates only the new draft — old snippet
+  files are never deleted automatically.
+- Bilingual copy for the new tab, its loading, empty, error, and saved states.
+
+### Fixed
+
+- **The Snippets page scrolls again.** The page itself is now the scroll
+  container (`height: 100%`, `min-height: 0`, `overflow-y: auto`) instead of
+  growing under the layout's clipped centre column, so long Library lists and
+  multi-card Ideas results can be reached with the wheel or trackpad. The live
+  check scrolled through an oversized Library and through every Ideas section,
+  including recurring, new-pattern, and library-consolidation cards.
+
+### Changed
+
+- The catalog reports `suggestHours`, and the Ideas tab uses it both to select
+  recent sessions and in its request, so the window follows
+  `suggest.windowHours` instead of a second client constant.
+- The README and plugin description no longer claim the plugin makes no model
+  requests: insertion stays local, and the Ideas tab makes exactly one call
+  when the user asks for it.
+
+### Removed
+
+- Four bundled starter snippets were removed: `/review`, `/verify`, `/tests`
+  (alias `/test`), and `/explain-this`. The package now ships `/standup`,
+  `/explain-error`, and `/wrap-up`. The removed prompts remain available
+  through the Ideas tab, which can propose merged replacements from recent
+  prompts.
+
 ## 0.2.3 — 2026-12-06
 
 ### Changed

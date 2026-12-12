@@ -22,10 +22,16 @@ editable.
 - **Manage in the app** — open **Snippets** in the left sidebar to create,
   edit, duplicate, or delete the Markdown files; the starter set stays
   read-only, and the page names the folder it lives in.
+- **Ideas from your last day** — the **Ideas** tab reads the prompts you sent
+  in the last 24 hours, groups the ones you keep rewriting, and asks the
+  configured model for new prompt patterns you have not tried yet (prediction,
+  memory, list, plan, review, and more). Every suggestion is a draft you can
+  save or edit; nothing is written until you choose it.
 - **Your files** — snippets are plain Markdown with frontmatter in
   `~/.dsh/snippets`; no database, no sync.
-- **No model calls** — insertion is local, and the plugin makes no model
-  requests of its own.
+- **No model calls for insertion** — inserting, listing, editing, and saving a
+  snippet are local. The only model call is the one you start from the Ideas
+  tab.
 
 ## Install
 
@@ -77,8 +83,11 @@ Space-triggered snippet must work.
 
 ## Manage snippets
 
-The plugin adds a **Snippets** entry to the left sidebar. Its page lists every
-loaded snippet and edits the files directly:
+The plugin adds a **Snippets** entry to the left sidebar. Its page has two tabs:
+**Library** lists every loaded snippet and edits the files directly, and
+**Ideas** turns recent prompts into new snippets.
+
+### Library
 
 - **New snippet** starts a blank file. **Save** writes `<trigger>.md` into the
   write directory (`~/.dsh/snippets` by default), and the composer menu picks it
@@ -100,6 +109,49 @@ Saving normalizes the file to the plugin's field set (`title`, `description`,
 indented values; a comment outside a preserved key's block is dropped. Writes
 are owner-only, bounded by `maxFileBytes`, and refuse `..` paths, symbolic
 links, and duplicate triggers or aliases.
+
+### Ideas
+
+Open **Snippets → Ideas** and press **Find snippets**. The page makes one
+explicit model request; it does not run in the background.
+
+- It collects your prompts from the last 24 hours across all workspaces,
+  newest sessions first, and de-duplicates exact repeats. Subagent sessions,
+  fork-inherited prompt prefixes, `/commands`, and harness-injected text are
+  left out, so a fork cannot double-count its parent's prompts.
+- It sends the prompts and the triggers, titles, descriptions, and short body
+  excerpts of the snippets you already have to the model, so existing coverage
+  is not proposed again.
+- **Prompts you keep writing** shows recurring prompts grouped into one
+  reusable snippet, with how many times the group appeared and an exact
+  example. **Patterns to try next** shows prompt shapes the library does not
+  cover yet, each tagged with a lens such as `prediction`, `memory`, `list`,
+  `plan`, `review`, or `debug`.
+- **Overlap is combined, not multiplied.** The model is told to return one
+  combined snippet when prompts or existing snippets cover the same workflow.
+  If existing snippets overlap (for example a `-copy` variant), the result adds
+  a **Consolidate the library** section with one combined replacement. When a
+  draft subsumes existing snippets, its card lists their triggers under
+  **Combines**; saving creates the combined draft and leaves the old files for
+  you to review and remove yourself. Nothing is deleted automatically.
+- **Save** writes the generated draft to your snippets directory immediately.
+  **Review & edit** opens the same text in the Library editor, where it stays a
+  draft until you save it. Existing triggers and aliases are never overwritten;
+  a colliding suggestion is dropped from the result.
+- The analysis is cached in Host memory for 10 minutes for the same sessions,
+  window, library, and model. **Analyze again** forces a fresh request.
+- The Host reads at most 40 recent sessions, 150 prompts, and stops reading
+  after 20 seconds, so a large history cannot stall the page. Prompts are
+  clipped before they reach the model.
+- Not every build exposes `ctx.llm` or session history. Without them the tab
+  explains that suggestions are unavailable; the Library and insertion paths
+  keep working.
+
+**Privacy.** Only the recent prompt text and snippet metadata above are sent,
+only when you press the button, and the request goes through the same
+configured model route as a normal turn. Nothing from the analysis is written
+to a session log or to disk. Provider charges for this auxiliary call apply as
+for any other model turn, and it is not counted in the session token meter.
 
 ## Snippets directory format
 
@@ -187,10 +239,14 @@ Unknown `{{...}}` tokens are left untouched.
 
 ### Starter snippets
 
-The package ships seven examples: `/standup`, `/review`, `/verify`, `/tests`
-(alias `/test`), `/explain-error` (aliases `/explain`, `/why`), `/wrap-up`
-(aliases `/wrap`, `/wu`), and `/explain-this`. Copy them into `~/.dsh/snippets`
-and edit freely, or add new files there.
+The package ships three examples: `/standup` (aliases `/su`, `/ds`),
+`/explain-error` (aliases `/explain`, `/why`), and `/wrap-up` (aliases `/wrap`,
+`/wu`). Copy them into `~/.dsh/snippets` and edit freely, or add new files
+there.
+
+Earlier releases also shipped `/review`, `/verify`, `/tests` (alias `/test`),
+and `/explain-this`. They are no longer bundled; the Ideas tab can propose a
+merged replacement from your recent prompts.
 
 ### File format rules
 
@@ -213,6 +269,30 @@ and edit freely, or add new files there.
 | `maxFileBytes` | `65536` | Per-file size ceiling (512 B–1 MiB). |
 | `maxSnippets` | `500` | Loaded snippet ceiling (1–5000). |
 | `cacheTtlMs` | `1500` | How long the Host reuses one scan before rescanning. |
+| `suggest.provider` / `suggest.model` | session default | Pin the model route for Ideas; set both or neither. |
+| `suggest.windowHours` | `24` | Prompt window in hours (1–168). |
+| `suggest.maxSessions` | `40` | Recent sessions read per analysis (1–100). |
+| `suggest.maxPrompts` | `150` | Unique prompts sent to the model (10–400). |
+| `suggest.maxReused` / `suggest.maxIdeas` | `6` / `6` | Maximum drafts per group (1–10). |
+| `suggest.maxCleanup` | `2` | Maximum library-consolidation drafts (0–5; `0` disables). |
+| `suggest.maxOutputTokens` | `3000` | Model output ceiling (300–8000). |
+| `suggest.timeoutMs` | `60000` | Model-call deadline in milliseconds. |
+| `suggest.cacheTtlMs` | `600000` | How long a finished analysis is reused. |
+
+The Ideas tab uses the application's default model selection unless
+`suggest.provider` and `suggest.model` are both set. Add the block under the
+plugin's `config` in `cordis.patch.yml`:
+
+```yaml
+- id: composer-snippets
+  name: dsh-composer-snippets
+  config:
+    suggest:
+      provider: deepseek-account
+      model: deepseek-flash
+      windowHours: 24
+      maxSessions: 40
+```
 
 The catalog is served from the owner-only endpoint `GET /snippets/catalog`;
 the browser caches it for about 1.5 seconds, so edits appear on the next menu
@@ -244,6 +324,12 @@ last good catalog and logs one console warning.
 - Trigger collisions with built-in commands and skills are not detected ahead
   of time; avoid reusing their names.
 - No model-facing tool yet; snippets are a user-insertion feature.
+- Ideas uses one model call per analysis and depends on `ctx.llm` and
+  `ctx.sessionQuery`; a build without either can still use every other tab.
+- The Ideas window is 24 hours by default and follows `suggest.windowHours`;
+  the page filters sessions by the same value.
+- Suggestions are cached only in memory, so a restart starts from a fresh
+  analysis.
 
 ## Development
 
@@ -255,11 +341,13 @@ npm pack --dry-run
 ```
 
 `test/host.test.mjs` covers frontmatter parsing, directory scanning,
-collisions, ordering, the catalog endpoint, and the save/delete endpoints.
+collisions, ordering, the catalog endpoint, the save/delete endpoints, prompt
+harvesting, suggestion parsing, and the suggest route with its cache.
 `test/client.test.mjs` loads `client.js` with a fake module loader and exercises
 candidate rows, direct trigger expansion, placeholder expansion, pick
-resolution, the registered source object, and the Snippets panel's save,
-duplicate, and delete requests.
+resolution, the registered source object, the Snippets panel's save,
+duplicate, and delete requests, and the Ideas tab's analyze, save, and
+review flows.
 
 Release flow: [RELEASING.md](RELEASING.md).
 

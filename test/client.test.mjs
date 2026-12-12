@@ -363,10 +363,10 @@ const pageEntry = registrations.find(item => item.options.name === 'main')
 let panelTree = null
 
 /** Mount the panel on fresh hook slots and return its first tree. */
-function renderPanel(t = key => key) {
+function renderPanel(t = key => key, standardProps = {}) {
   const draw = () => {
     hookCursor = 0
-    panelTree = pageEntry.component({ t })
+    panelTree = pageEntry.component({ t, ...standardProps })
     return panelTree
   }
   hookSlots = []
@@ -384,6 +384,15 @@ function walk(node, visit) {
   if (typeof node !== 'object') return
   visit(node)
   for (const child of node.children ?? []) walk(child, visit)
+}
+
+/** Expand function components so their rendered controls are visible to a test. */
+function expandComponents(node) {
+  if (node === null || node === undefined || node === false) return node
+  if (Array.isArray(node)) return node.map(expandComponents)
+  if (typeof node !== 'object') return node
+  if (typeof node.type === 'function') return expandComponents(node.type(node.props ?? {}))
+  return { ...node, children: (node.children ?? []).map(expandComponents) }
 }
 
 /** All visible text in an element tree. */
@@ -536,4 +545,194 @@ test('Delete asks for confirmation and sends the snippet id', async () => {
   } finally {
     restore()
   }
+})
+
+// -------------------------------------------------------------------------
+// Ideas tab
+// -------------------------------------------------------------------------
+
+/** One successful AI review payload as the Host returns it. */
+const suggestionPayload = {
+  ok: true,
+  empty: false,
+  generatedAt: new Date().toISOString(),
+  hours: 24,
+  model: { provider: 'test', model: 'test-model' },
+  stats: { sessions: 1, prompts: 4, unique: 2, activeSessions: 1, skipped: 0, truncated: false },
+  summary: 'You review changes often but rarely ask what might break.',
+  reused: [{
+    key: 'reused-0-review-loop',
+    trigger: 'review-loop',
+    title: 'Review loop',
+    description: 'Review and list findings',
+    body: 'Review the current changes and list every finding with path and line.',
+    tags: ['review'],
+    kind: 'prompt',
+    uses: 3,
+    examples: ['Review the diff and list findings.'],
+    merges: ['tests', 'tests-copy'],
+  }],
+  cleanup: [{
+    key: 'cleanup-0-tests-merged',
+    trigger: 'tests-merged',
+    title: 'Run all tests',
+    description: 'One test command for the whole project',
+    body: 'Run every test suite and report the failures with likely causes.',
+    tags: ['testing', 'quality'],
+    kind: 'prompt',
+    why: 'Two snippets run the same tests.',
+    merges: ['tests', 'tests-copy'],
+  }],
+  ideas: [{
+    key: 'ideas-0-predict-risks',
+    trigger: 'predict-risks',
+    title: 'Predict risks',
+    description: 'Name what is likely to break',
+    body: 'Predict which part of this change is most likely to break and why.',
+    tags: ['prediction'],
+    kind: 'prompt',
+    lens: 'prediction',
+    why: 'You review often but never ask for risk.',
+  }],
+}
+
+test('the Ideas tab sends recent sessions and renders both suggestion groups', async () => {
+  const { en } = localeRegistrations[0].dictionaries
+  const sessions = {
+    byId: {
+      'session-recent': { id: 'session-recent', updatedAt: Date.now() - 60_000, displayTitle: 'Recent' },
+      'session-old': { id: 'session-old', updatedAt: Date.now() - 48 * 60 * 60 * 1000, displayTitle: 'Old' },
+      'session-child': { id: 'session-child', updatedAt: Date.now() - 60_000, origin: 'subagent' },
+    },
+  }
+  const requests = []
+  const original = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    if (url === '/snippets/catalog') {
+      return { ok: true, status: 200, async json() { return catalogPayload } }
+    }
+    if (url === '/snippets/suggest') {
+      requests.push({ url, body: JSON.parse(init.body) })
+      return { ok: true, status: 200, async json() { return suggestionPayload } }
+    }
+    throw new Error(`unexpected request: ${url}`)
+  }
+  try {
+    const tree = renderPanel(key => en[key] ?? key, { useSessions: selector => selector(sessions) })
+    findButton(tree, en.tabIdeas).props.onClick()
+    assert.match(textOf(expandComponents(panelTree)), /Turn recent prompts into snippets/)
+
+    findButton(expandComponents(panelTree), en.ideaAnalyze).props.onClick()
+    await settle()
+
+    assert.equal(requests.length, 1)
+    assert.deepEqual(requests[0].body.sessionIds, ['session-recent'])
+    assert.equal(requests[0].body.hours, 24)
+    const text = textOf(expandComponents(panelTree))
+    assert.match(text, /Consolidate the library/)
+    assert.match(text, /Run all tests/)
+    assert.match(text, /Prompts you keep writing/)
+    assert.match(text, /Review loop/)
+    assert.match(text, /Patterns to try next/)
+    assert.match(text, /Predict risks/)
+    assert.match(text, /3×/)
+    assert.match(text, /Combines \/tests, \/tests-copy/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('saving an idea POSTs a prompt snippet and marks the card saved', async () => {
+  const { en } = localeRegistrations[0].dictionaries
+  const requests = []
+  const original = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    if (url === '/snippets/catalog') {
+      return { ok: true, status: 200, async json() { return catalogPayload } }
+    }
+    if (url === '/snippets/suggest') {
+      return { ok: true, status: 200, async json() { return suggestionPayload } }
+    }
+    if (url === '/snippets/save') {
+      requests.push({ url, body: JSON.parse(init.body) })
+      return {
+        ok: true,
+        status: 200,
+        async json() { return { ok: true, id: '0:review-loop.md', catalog: catalogPayload } },
+      }
+    }
+    throw new Error(`unexpected request: ${url}`)
+  }
+  try {
+    renderPanel(key => en[key] ?? key)
+    findButton(panelTree, en.tabIdeas).props.onClick()
+    findButton(expandComponents(panelTree), en.ideaAnalyze).props.onClick()
+    await settle()
+
+    findButton(expandComponents(panelTree), en.ideaSave).props.onClick()
+    await settle()
+
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].url, '/snippets/save')
+    assert.deepEqual(requests[0].body, {
+      trigger: 'review-loop',
+      title: 'Review loop',
+      description: 'Review and list findings',
+      tags: ['review'],
+      kind: 'prompt',
+      body: 'Review the current changes and list every finding with path and line.',
+    })
+    assert.match(textOf(expandComponents(panelTree)), /Saved/)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('an idea can be loaded into the library editor for review', async () => {
+  const { en } = localeRegistrations[0].dictionaries
+  const original = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    if (url === '/snippets/catalog') {
+      return { ok: true, status: 200, async json() { return catalogPayload } }
+    }
+    if (url === '/snippets/suggest') {
+      return { ok: true, status: 200, async json() { return suggestionPayload } }
+    }
+    throw new Error(`unexpected request: ${url}`)
+  }
+  try {
+    renderPanel(key => en[key] ?? key)
+    findButton(panelTree, en.tabIdeas).props.onClick()
+    findButton(expandComponents(panelTree), en.ideaAnalyze).props.onClick()
+    await settle()
+
+    findButton(expandComponents(panelTree), en.ideaEdit).props.onClick()
+    assert.match(textOf(panelTree), /Draft loaded/)
+    assert.equal(findButton(panelTree, en.save).props.disabled, false)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('a header action from Ideas returns to the library before discarding a draft', () => {
+  const { en } = localeRegistrations[0].dictionaries
+  renderPanel(key => en[key] ?? key)
+  findCard(panelTree, 'Daily standup').props.onClick()
+
+  const triggerInput = (() => {
+    let found
+    walk(expandComponents(panelTree), (node) => {
+      if (found === undefined && node.type === 'input' && node.props?.id === 'dsh-snip-field-trigger') found = node
+    })
+    return found
+  })()
+  assert.notEqual(triggerInput, undefined)
+  triggerInput.props.onChange({ target: { value: 'standup-edited' } })
+  assert.match(textOf(panelTree), /Unsaved changes/)
+
+  findButton(panelTree, en.tabIdeas).props.onClick()
+  findButton(panelTree, en.newSnippet).props.onClick()
+
+  assert.match(textOf(panelTree), /Discard unsaved changes/)
+  assert.equal(findButton(panelTree, en.keepEditing) !== undefined, true)
 })

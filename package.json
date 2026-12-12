@@ -1,7 +1,7 @@
 {
   "name": "dsh-composer-snippets",
   "version": "0.2.3",
-  "description": "Reusable prompt, command, and example snippets inserted into the DeepSeek Harness composer from a short / trigger",
+  "description": "Reusable prompt, command, and example snippets for the DeepSeek Harness composer, with AI ideas built from your recent prompts",
   "type": "module",
   "license": "MIT",
   "main": "index.js",
@@ -18,7 +18,8 @@
     "composer",
     "slash-command",
     "prompt-library",
-    "text-expansion"
+    "text-expansion",
+    "ai-suggestions"
   ],
   "publishConfig": {
     "access": "public"
@@ -59,8 +60,8 @@
     },
     "catalog": {
       "summary": {
-        "en": "Save frequently used prompts, commands, and examples as Markdown snippets, then insert them into the composer from the / menu or a short /trigger.",
-        "zh": "把常用的提示词、命令和示例保存为 Markdown 片段，通过 / 菜单或简短的 / 触发词插入输入框。"
+        "en": "Save frequently used prompts, commands, and examples as Markdown snippets, insert them from the / menu, and turn the last 24 hours of prompts into new snippets and prompt ideas with AI.",
+        "zh": "把常用的提示词、命令和示例保存为 Markdown 片段，通过 / 菜单插入；并在灵感页把最近 24 小时的提示词变成新片段和提示词灵感。"
       },
       "category": "ui"
     }

@@ -6,13 +6,19 @@ import { dirname, join, resolve } from 'node:path'
 
 import {
   apply,
+  buildSuggestionPrompt,
+  buildSuggestionSystemPrompt,
+  collectPromptUsage,
   loadCatalog,
   parseFrontmatter,
   parseSnippetMarkdown,
+  parseSuggestionResponse,
   parseYamlSubset,
   resolveOptions,
   resolveSnippetDirectories,
+  resolveSuggestOptions,
   resolveWriteDirectory,
+  userPromptText,
 } from '../index.js'
 
 /** Write one fixture tree and return its directory plus a cleanup function. */
@@ -65,9 +71,12 @@ function postRequest(payload) {
 }
 
 /** Context double that captures the registrations `apply` makes. */
-function fakeHost(admit = () => ({ peer: { principal: { kind: 'owner' } } })) {
+function fakeHost(admit = () => ({ peer: { principal: { kind: 'owner' } } }), services = {}) {
   const captured = { routes: {} }
   const ctx = {
+    get(name) {
+      return services[name]
+    },
     effect(callback) {
       return callback()
     },
@@ -669,4 +678,303 @@ test('a create makes the write directory when it does not exist yet', async () =
   } finally {
     await root.cleanup()
   }
+})
+
+// -------------------------------------------------------------------------
+// AI suggestion review
+// -------------------------------------------------------------------------
+
+/** One `user/message` event with plain text blocks. */
+function userMessage(text, time, source = 'user') {
+  return {
+    type: 'user/message',
+    time,
+    data: { source: { kind: source }, content: [{ type: 'text', text }] },
+  }
+}
+
+test('userPromptText keeps plain user text and strips injected blocks', () => {
+  const now = Date.now()
+  assert.equal(
+    userPromptText(userMessage(
+      'Explain the failure.\n\n<system-reminder>internal only</system-reminder>',
+      now,
+    )),
+    'Explain the failure.',
+  )
+  assert.equal(userPromptText(userMessage('Delegated task', now, 'agent')), '')
+  assert.equal(userPromptText({ type: 'assistant/message', time: now, data: {} }), '')
+  assert.equal(userPromptText({ type: 'user/message', time: now, data: { content: [] } }), '')
+})
+
+test('collectPromptUsage counts repeats, filters noise, and bounds the list', () => {
+  const now = Date.now()
+  const options = resolveSuggestOptions({ maxPromptChars: 80, maxPrompts: 10 })
+  const surfaces = [{
+    sessionId: 'session-a',
+    events: [
+      userMessage('Review the diff and list findings.', now - 1_000),
+      userMessage('Review the diff and list findings.', now - 2_000),
+      userMessage('Fix the error.', now - 3_000),
+      userMessage('/standup', now - 4_000),
+      userMessage('Delegated task', now - 5_000, 'agent'),
+      { type: 'assistant/message', time: now - 6_000, data: { message: { content: [{ type: 'text', text: 'reply' }] } } },
+      userMessage('Old prompt', now - 25 * 60 * 60 * 1000),
+      userMessage(`Long prompt ${'x'.repeat(200)}`, now - 7_000),
+    ],
+  }]
+
+  const harvested = collectPromptUsage(surfaces, now - 24 * 60 * 60 * 1000, options)
+  assert.equal(harvested.stats.prompts, 4)
+  assert.equal(harvested.stats.unique, 3)
+  assert.equal(harvested.stats.activeSessions, 1)
+  assert.deepEqual(harvested.prompts.map(entry => entry.uses), [2, 1, 1])
+  assert.equal(harvested.prompts[0].sessions, 1)
+  assert.match(harvested.prompts.find(entry => entry.text.startsWith('Long prompt')).text, /…$/)
+})
+
+test('suggestion options, system copy, and payload carry their limits', () => {
+  const defaults = resolveSuggestOptions({})
+  assert.equal(defaults.windowHours, 24)
+  assert.equal(defaults.maxReused, 6)
+  assert.equal(defaults.maxIdeas, 6)
+
+  const tuned = resolveSuggestOptions({ windowHours: 48, maxReused: 99, maxPrompts: 5 })
+  assert.equal(tuned.windowHours, 48)
+  assert.equal(tuned.maxReused, 6)
+  assert.equal(tuned.maxPrompts, 150)
+
+  const system = buildSuggestionSystemPrompt(tuned, 'Chinese')
+  assert.match(system, /at most 6 snippets/)
+  assert.match(system, /Chinese/)
+  assert.match(system, /prediction/)
+  assert.match(system, /"merges"/)
+
+  const prompt = buildSuggestionPrompt(
+    [{ trigger: 'existing', body: 'Saved body', title: 'Existing', tags: ['a'] }],
+    [{ text: 'Repeat me', uses: 3, sessions: 2, lastUsed: new Date().toISOString() }],
+    'English',
+  )
+  assert.match(prompt, /"uses":3/)
+  assert.match(prompt, /"existing"/)
+  assert.match(prompt, /Return only the JSON object/)
+})
+
+test('parseSuggestionResponse normalizes usable drafts and drops conflicts', () => {
+  const library = [
+    { trigger: 'review', aliases: ['cr'] },
+    { trigger: 'fix', aliases: [] },
+    { trigger: 'tests', aliases: [] },
+    { trigger: 'tests-copy', aliases: [] },
+  ]
+  const options = resolveSuggestOptions({})
+  const raw = {
+    summary: 'You review a lot and rarely predict risk.',
+    reused: [
+      { trigger: 'review', title: 'Taken', body: 'Body' },
+      {
+        trigger: '',
+        title: 'Fix the Bug',
+        description: '',
+        body: 'Find the bug.\nThen fix it.',
+        tags: ['Bug', 'bug', 'quality'],
+        uses: 4,
+        examples: ['one', 'two', 'three'],
+        merges: ['cr', 'missing', 'fix', 'review'],
+      },
+      { trigger: 'empty', body: '' },
+    ],
+    ideas: [
+      {
+        trigger: 'predict-risks',
+        title: 'Predict risks',
+        description: '',
+        body: 'Predict what will break first.',
+        tags: ['planning'],
+        lens: 'prediction',
+        why: 'You never ask for risk.',
+        merges: ['fix'],
+      },
+      { trigger: 'predict-risks', body: 'Duplicate trigger.' },
+      { trigger: 'remember-style', body: 'Remember the style.', lens: 'nonsense' },
+    ],
+    cleanup: [{
+      trigger: 'tests-merged',
+      title: 'Run all tests',
+      body: 'Run every test suite and report the failures.',
+      tags: ['testing', 'quality'],
+      why: 'Two snippets run the same tests.',
+      merges: ['tests', 'tests-copy'],
+    }],
+  }
+  const parsed = parseSuggestionResponse(`\`\`\`json\n${JSON.stringify(raw)}\n\`\`\``, library, options)
+
+  assert.equal(parsed.summary, raw.summary)
+  assert.equal(parsed.reused.length, 1)
+  assert.equal(parsed.reused[0].trigger, 'fix-the-bug')
+  assert.equal(parsed.reused[0].title, 'Fix the Bug')
+  assert.equal(parsed.reused[0].description, 'Find the bug.')
+  assert.equal(parsed.reused[0].uses, 4)
+  assert.deepEqual(parsed.reused[0].examples, ['one', 'two'])
+  assert.deepEqual(parsed.reused[0].merges, ['review', 'fix'])
+  assert.deepEqual(parsed.ideas[0].merges, ['fix'])
+  assert.deepEqual(parsed.reused[0].tags, ['bug', 'quality'])
+  assert.equal(parsed.ideas.length, 2)
+  assert.equal(parsed.ideas[0].lens, 'prediction')
+  assert.equal(parsed.ideas[1].lens, 'other')
+  assert.equal(parsed.ideas[0].kind, 'prompt')
+  assert.equal(parsed.cleanup.length, 1)
+  assert.equal(parsed.cleanup[0].trigger, 'tests-merged')
+  assert.deepEqual(parsed.cleanup[0].merges, ['tests', 'tests-copy'])
+})
+
+test('the suggest route reads recent prompts, calls the model once, and caches', async () => {
+  const { directory, cleanup } = await fixture({
+    'existing.md': '---\ntitle: Existing\naliases: [ex]\n---\nSaved body\n',
+  })
+  const now = Date.now()
+  let llmCalls = 0
+  const output = {
+    summary: 'You review changes repeatedly.',
+    reused: [{
+      trigger: 'review-loop',
+      title: 'Review loop',
+      description: 'Review and list findings',
+      body: 'Review the current changes and list every finding with path and line.',
+      tags: ['review'],
+      uses: 2,
+      examples: ['Review the diff and list findings.'],
+    }],
+    ideas: [{
+      trigger: 'predict-risks',
+      title: 'Predict risks',
+      description: 'Name what is likely to break',
+      body: 'Predict which part of this change is most likely to break and why.',
+      tags: ['prediction'],
+      lens: 'prediction',
+      why: 'You review often but never ask for risk.',
+    }],
+  }
+  const services = {
+    sessionQuery: {
+      async listSessions() {
+        return [
+          { header: { id: 'session-a', createdAt: now, cwd: directory } },
+          { header: { id: 'session-old', createdAt: now - 48 * 60 * 60 * 1000, cwd: directory } },
+        ]
+      },
+      async readSurface() {
+        return {
+          events: [
+            userMessage('Review the diff and list findings.', now - 1_000),
+            userMessage('Review the diff and list findings.', now - 2_000),
+          ],
+        }
+      },
+    },
+    llm: {
+      async prepareCall() {
+        return {
+          config: {},
+          async *stream() {
+            llmCalls += 1
+            yield { type: 'text-delta', text: `\`\`\`json\n${JSON.stringify(output)}\n\`\`\`` }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      },
+    },
+    agentDefaultModel: {
+      currentSelection() {
+        return { provider: 'test-provider', model: 'test-model' }
+      },
+    },
+  }
+
+  try {
+    const host = fakeHost(undefined, services)
+    apply(host.ctx, { directories: [directory], replaceDefaults: true })
+    const route = host.captured.routes['/snippets/suggest']
+    assert.notEqual(route, undefined)
+
+    const response = fakeResponse()
+    await route.handler(postRequest({ sessionIds: ['session-a'], hours: 24 }), response)
+    assert.equal(response.statusCode, 200)
+    const payload = JSON.parse(response.body)
+    assert.equal(payload.ok, true)
+    assert.equal(payload.empty, false)
+    assert.equal(payload.model.provider, 'test-provider')
+    assert.equal(payload.stats.sessions, 1)
+    assert.equal(payload.stats.prompts, 2)
+    assert.equal(payload.stats.unique, 1)
+    assert.equal(payload.reused[0].trigger, 'review-loop')
+    assert.equal(payload.ideas[0].lens, 'prediction')
+    assert.equal(llmCalls, 1)
+
+    const cached = fakeResponse()
+    await route.handler(postRequest({ sessionIds: ['session-a'], hours: 24 }), cached)
+    assert.equal(JSON.parse(cached.body).cached, true)
+    assert.equal(llmCalls, 1)
+
+    const refreshed = fakeResponse()
+    await route.handler(postRequest({ sessionIds: ['session-a'], hours: 24, refresh: true }), refreshed)
+    assert.equal(JSON.parse(refreshed.body).cached, undefined)
+    assert.equal(llmCalls, 2)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('the suggest route answers without a model call when no prompts exist', async () => {
+  const { directory, cleanup } = await fixture({ 'existing.md': 'Saved body\n' })
+  const now = Date.now()
+  let llmCalls = 0
+  const services = {
+    sessionQuery: {
+      async listSessions() {
+        return [{ header: { id: 'session-a', createdAt: now, cwd: directory } }]
+      },
+      async readSurface() {
+        return { events: [{ type: 'assistant/message', time: now, data: { message: { content: [] } } }] }
+      },
+    },
+    llm: {
+      async prepareCall() {
+        llmCalls += 1
+        return { config: {}, async *stream() {} }
+      },
+    },
+  }
+  try {
+    const host = fakeHost(undefined, services)
+    apply(host.ctx, { directories: [directory], replaceDefaults: true })
+    const response = fakeResponse()
+    await host.captured.routes['/snippets/suggest'].handler(
+      postRequest({ sessionIds: ['session-a'], hours: 24 }),
+      response,
+    )
+    assert.equal(response.statusCode, 200)
+    const payload = JSON.parse(response.body)
+    assert.equal(payload.empty, true)
+    assert.equal(payload.reused.length, 0)
+    assert.equal(llmCalls, 0)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('collectPromptUsage ignores the inherited prefix of a forked session', () => {
+  const now = Date.now()
+  const options = resolveSuggestOptions({})
+  const surfaces = [{
+    sessionId: 'fork',
+    inheritedEventCount: 2,
+    events: [
+      { ...userMessage('Inherited prompt', now - 1_000), seq: 0 },
+      { ...userMessage('Fork-owned prompt', now - 500), seq: 2 },
+    ],
+  }]
+  const harvested = collectPromptUsage(surfaces, now - 60_000, options)
+  assert.deepEqual(harvested.prompts.map(entry => entry.text), ['Fork-owned prompt'])
+  assert.equal(harvested.stats.prompts, 1)
 })
