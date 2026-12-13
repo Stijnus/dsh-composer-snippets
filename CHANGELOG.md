@@ -9,11 +9,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 DSH 0.3 compatibility release. No change to the snippet format, the manager, or
 the Ideas UI.
 
+### Changed
+
+- **Dropped DeepSeek Harness 0.2.x support.** The Host now requires
+  `>=0.3.0-rc.1 <0.4.0-0`; the `connection.authentication` sub-service does not
+  exist on 0.2.x. Stay on `dsh-composer-snippets@0.3.0` if you still run
+  Harness 0.2.x.
+
 ### Fixed
 
 - Inject `connection.authentication` alongside `connection`, so
   `ctx.connection.admit()` resolves the credential verifier on DSH 0.3.0-rc.1.
-  The Host now requires `>=0.3.0-rc.1`; 0.2.x is no longer supported.
 
 ## 0.3.0 — 2026-12-12
 
