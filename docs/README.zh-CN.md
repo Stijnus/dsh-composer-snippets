@@ -23,7 +23,7 @@
 | **默认本地** | 插入、列表、编辑和保存都不会调用模型 |
 | **不锁定** | 纯文件：可版本管理、可同步、可用任何编辑器修改 |
 
-![快捷片段管理页：左侧是可搜索的片段库，右侧是 frontmatter 与正文编辑器](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/preview.jpg?v=0.3.1)
+![快捷片段管理页：左侧是可搜索的片段库，右侧是 frontmatter 与正文编辑器](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/preview.jpg?v=0.3.2)
 
 <sub>**片段库** 页：左侧搜索片段，右侧编辑 frontmatter 和正文。自己目录里的片段保存时直接写回 Markdown 文件。</sub>
 
@@ -114,7 +114,7 @@ https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/market-inde
 | **菜单** | 输入 `/`，继续输入以筛选，然后选择一行 | 浏览和发现 |
 | **空格触发** | 输入 `/standup` 后按 **空格** | 每天都会用到的触发词 |
 
-![在输入框输入 /standup：Snippets 分组在草稿上方显示 Daily standup 一行](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/composer.jpg?v=0.3.1)
+![在输入框输入 /standup：Snippets 分组在草稿上方显示 Daily standup 一行](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/composer.jpg?v=0.3.2)
 
 <sub>输入 `/` 并筛选：菜单显示每个片段的标题、触发词和描述，草稿始终可编辑。</sub>
 
@@ -287,7 +287,7 @@ tags: [release, changelog]
 
 打开 **快捷片段 → 灵感**，点击 **查找片段**。
 
-![灵感页：提示词教练卡片显示最近 24 小时、最近会话数和「查找片段」按钮](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas.jpg?v=0.3.1)
+![灵感页：提示词教练卡片显示最近 24 小时、最近会话数和「查找片段」按钮](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas.jpg?v=0.3.2)
 
 <sub>**灵感** 页。对最近一天的提示词发起一次显式模型调用；每份结果都是需要你选择保存的草稿。</sub>
 
@@ -311,7 +311,7 @@ tags: [release, changelog]
 - **有上限。** 每次最多读取 40 个最近会话、150 条提示词，历史扫描最多 20 秒，
   提示词在发送前会截断。所有上限都可配置。
 
-![在已脱敏的演示片段库中生成的灵感结果：两张「你反复写的提示词」草稿和三张「接下来可以尝试的模式」卡片](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas-results.jpg?v=0.3.1)
+![在已脱敏的演示片段库中生成的灵感结果：两张「你反复写的提示词」草稿和三张「接下来可以尝试的模式」卡片](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas-results.jpg?v=0.3.2)
 
 <sub>这是脱敏演示片段库中的一次生成结果：两张 **你反复写的提示词** 草稿和三张 **接下来可以尝试的模式** 卡片。每张卡片都带完整正文、触发词和保存 / 查看并编辑按钮。</sub>
 

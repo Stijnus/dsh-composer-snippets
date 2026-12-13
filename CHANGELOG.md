@@ -4,6 +4,16 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.2 — 2026-12-13
+
+Documentation release. No runtime change.
+
+### Changed
+
+- README: state the DeepSeek Harness minimum as `0.3.0-rc.1` and record that
+  0.2.x is no longer supported.
+- CHANGELOG: the 0.3.1 section records the 0.2.x support drop.
+
 ## 0.3.1 — 2026-12-13
 
 DSH 0.3 compatibility release. No change to the snippet format, the manager, or

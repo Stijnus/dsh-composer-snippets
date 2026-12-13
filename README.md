@@ -33,7 +33,7 @@ in the plugin is the one you start from Ideas.
 
 ## Demo
 
-![Snippets library, slash insertion, and the Ideas tab](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/demo.gif?v=0.3.1)
+![Snippets library, slash insertion, and the Ideas tab](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/demo.gif?v=0.3.2)
 
 <sub>Captured UI states, animated · library, /trigger insert, and Ideas from your last 24 hours.</sub>
 
@@ -100,7 +100,7 @@ Two paths insert the same file:
 | **Menu** | Type `/`, keep typing to filter, then pick a row | browsing the library |
 | **Space trigger** | Type `/standup` and press **Space** | triggers you use daily |
 
-![Typing /standup in the composer: the Snippets group shows the Daily standup row above the draft](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/composer.jpg?v=0.3.1)
+![Typing /standup in the composer: the Snippets group shows the Daily standup row above the draft](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/composer.jpg?v=0.3.2)
 
 <sub>Type `/` and filter: each row shows the snippet's title, trigger, and description. The draft stays editable.</sub>
 
@@ -137,7 +137,7 @@ required; add it for a friendlier menu row, aliases, tags, or ordering (see
 Open **Snippets** in the sidebar. The **Library** tab lists every loaded
 snippet and edits the file directly.
 
-![The Snippets manager: a searchable library on the left and a frontmatter-plus-body editor on the right](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/preview.jpg?v=0.3.1)
+![The Snippets manager: a searchable library on the left and a frontmatter-plus-body editor on the right](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/preview.jpg?v=0.3.2)
 
 <sub>The **Library** tab: search on the left, edit frontmatter and body on the right. Snippets in your own folder save straight back to their Markdown file.</sub>
 
@@ -248,7 +248,7 @@ The **Ideas** tab reads the prompts you have already sent, finds the ones you
 keep rewriting, and drafts the snippets that would have saved you the typing.
 Open **Snippets → Ideas** and press **Find snippets**.
 
-![The Ideas tab: a Prompt coach card showing the last 24 hours, the recent-session count, and the Find snippets button](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas.jpg?v=0.3.1)
+![The Ideas tab: a Prompt coach card showing the last 24 hours, the recent-session count, and the Find snippets button](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas.jpg?v=0.3.2)
 
 <sub>The **Ideas** tab: one explicit model call over the last day of prompts. Every result is a draft you choose to save.</sub>
 
@@ -272,7 +272,7 @@ Open **Snippets → Ideas** and press **Find snippets**.
   request. Prompts are clipped before they reach the model, and every limit is
   configurable.
 
-![Ideas results from a sanitized demo library: two recurring-prompt drafts and three prompt patterns](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas-results.jpg?v=0.3.1)
+![Ideas results from a sanitized demo library: two recurring-prompt drafts and three prompt patterns](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas-results.jpg?v=0.3.2)
 
 <sub>An example run from a sanitized demo library: two **Prompts you keep writing**
 drafts and three **Patterns to try next** cards. Each card shows its trigger, title,
