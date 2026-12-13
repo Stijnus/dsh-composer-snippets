@@ -50,7 +50,7 @@
 
 ## 快速开始
 
-需要 **DeepSeek Harness `>=0.2.1-rc.3 <0.3.0-0`**（桌面版或 Web 界面）。
+需要 **DeepSeek Harness `>=0.2.1-rc.3 <0.4.0-0`**（桌面版或 Web 界面）。
 当前版本：[npm 上的最新版本](https://www.npmjs.com/package/dsh-composer-snippets)。
 
 ### 在应用内安装
