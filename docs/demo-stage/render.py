@@ -23,7 +23,7 @@ Encode with any ffmpeg that has libx264:
 Build the 8-second README trailer GIF from a rendered frame sequence:
 
     python3 docs/demo-stage/render.py --gif-from-frames /tmp/dscs-frames \
-        --gif-frames 75 --gif-width 960 --gif-colors 256 --gif-start 1.7 \
+        --gif-frames 80 --gif-width 960 --gif-colors 256 --gif-start 1.7 \
         --gif-out docs/demo-hero.gif
 
 Determinism check (same t, different seek order -> identical SHA-256):
@@ -157,7 +157,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="verify the renderer is deterministic")
     ap.add_argument("--keep-staging", action="store_true")
     ap.add_argument("--gif-from-frames", type=Path, help="build a trailer GIF from this frame dir")
-    ap.add_argument("--gif-frames", type=int, default=75)
+    ap.add_argument("--gif-frames", type=int, default=80)
     ap.add_argument("--gif-width", type=int, default=960)
     ap.add_argument("--gif-colors", type=int, default=256)
     ap.add_argument("--gif-start", type=float, default=1.7,

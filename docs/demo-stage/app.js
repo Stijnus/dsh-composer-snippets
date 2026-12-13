@@ -79,7 +79,9 @@
       kind: "PROMPT",
       tags: ["daily", "status"],
       aliases: "su, ds",
-      path: "~/.dsh/snippets/standup.md",
+      /* the footer and the save status show the catalog's relative `source`,
+       * exactly like client.js renders snapshot.source */
+      source: "standup.md",
       body: STANDUP_BODY,
       writable: true,
     },
@@ -91,7 +93,7 @@
       kind: "PROMPT",
       tags: ["debugging"],
       aliases: "explain, why",
-      path: "~/.dsh/snippets/explain-error.md",
+      source: "explain-error.md",
       body:
         "Explain this error and propose a fix:\n\n```\n<paste the error here>\n```\n\n" +
         "- Explain the mechanism that produces it, not just the symptom.\n" +
@@ -107,7 +109,7 @@
       kind: "PROMPT",
       tags: ["session", "summary"],
       aliases: "wrap, wu",
-      path: "~/.dsh/snippets/wrap-up.md",
+      source: "wrap-up.md",
       body:
         "Summarize this session as of {{date}} ({{weekday}}).\n\n" +
         "- Changed: files and commits, with paths.\n" +
@@ -124,7 +126,7 @@
       kind: "PROMPT",
       tags: ["review", "docs"],
       aliases: "rc",
-      path: "~/.dsh/snippets/review-changes.md",
+      source: "review-changes.md",
       body:
         "Review the current working-tree diff for bugs, then explain it plainly.\n\n" +
         "- Group changes by intent, not by file.\n" +
@@ -140,7 +142,7 @@
       kind: "PROMPT",
       tags: ["testing", "quality", "build"],
       aliases: "verify",
-      path: "~/.dsh/snippets/run-tests-verify.md",
+      source: "run-tests-verify.md",
       body:
         "Run the test suite, then the typecheck, then the build.\n\n" +
         "- Report each failure with its likely cause and the file that owns it.\n" +
@@ -156,7 +158,7 @@
       kind: "PROMPT",
       tags: ["release", "npm", "ci"],
       aliases: "ship",
-      path: "~/.dsh/snippets/ship-release.md",
+      source: "ship-release.md",
       body:
         "Prepare the next release.\n\n" +
         "- Bump the version, update the changelog, and commit both.\n" +
@@ -172,7 +174,7 @@
       kind: "PROMPT",
       tags: ["handoff", "project"],
       aliases: "ho",
-      path: "~/acme-api/.dsh/snippets/handoff.md",
+      source: "handoff.md",
       folder: "~/acme-api/.dsh/snippets",
       body:
         "Write a handoff note for whoever picks this up next.\n\n" +
@@ -496,7 +498,7 @@
     const footInfo = h("div", "dsh-snip-foot-info");
     dirtyEl = h("span", "dsh-snip-dirty", "Unsaved changes");
     dirtyEl.style.display = "none";
-    pathEl = h("span", "dsh-snip-path", "~/.dsh/snippets/standup.md");
+    pathEl = h("span", "dsh-snip-path", "standup.md");
     add(footInfo, dirtyEl, pathEl);
 
     footActions = h("div", "dsh-snip-foot-actions");
@@ -769,7 +771,7 @@
       }
       fields.tags.classList.toggle("is-focus", s.tagsFocus === true);
       show(dirtyEl, s.dirty === true);
-      setText(pathEl, s.savePath || snip.path);
+      setText(pathEl, s.savePath || snip.source);
       show(bannerEl, !snip.writable);
       show(saveBtn, snip.writable);
       editorEl.querySelector("[data-el=delete]").style.display = snip.writable ? "" : "none";

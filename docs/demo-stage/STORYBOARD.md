@@ -36,7 +36,7 @@ frame.
 | 2 | 6.8 | 2.7 | 02 Find one fast | library, standup selected | push to the search field | click 6.96; type `standup` 7.06–7.66; the grid filters to one card; ring 7.95; backspace clears it 9.0–9.3 |
 | 3 | 9.5 | 5.9 | 03 Insert from the / menu | conversation | pull out, push back to the composer | click composer 10.36; type `/` 10.55 → menu pops in; type `stand`; `return` key hint 11.86; 12.0 Enter inserts the body (reveal 900 cps); composer grows 118→290 px; ring 13.15 |
 | 4 | 15.4 | 3.4 | 04 Or fire the trigger | conversation | hold on the composer | old draft fades 15.38–15.68; type `/standup` 15.95–16.68; `space` key hint 16.92; 17.0 the body expands at once; ring 17.55 |
-| 5 | 18.8 | 4.5 | 05 Edit and save | library, standup selected | push to the inspector, then the footer | click Tags 19.52; type `, weekly`; **Unsaved changes** appears; ring on **Save** 20.45; click 20.82; status line **Saved to ~/.dsh/snippets/standup.md** 21.02; ring 21.05 |
+| 5 | 18.8 | 4.5 | 05 Edit and save | library, standup selected | push to the inspector, then the footer | click Tags 19.52; type `, weekly`; **Unsaved changes** appears; ring on **Save** 20.45; click 20.82; status line **Saved to standup.md** 21.02; ring 21.05 |
 | 6 | 23.3 | 3.5 | 06 Team snippets | library, `/handoff` read-only | pan to row four, then the read-only banner | click `/handoff` 23.8; banner + disabled fields; ring 24.35; click **Duplicate** 25.55; status **Duplicated — review the copy, then save it.** 25.67 |
 | 7 | 26.8 | 5.1 | 07 Ideas from the last day | Ideas tab | push to the coach hero, then the results | click Ideas 26.9; click **Find snippets** 27.86; spinner line 27.85–29.15; results + summary; page scrolls 212 px; ring on **Save** 29.85; click 30.9 → **Saved** |
 | 8 | 31.9 | 2.9 | *outro* | paper | pull back 1.05→0.90 | window fades 31.95–32.65; mark, wordmark, tagline, install command, footer line rise |
@@ -150,17 +150,19 @@ python3 docs/demo-stage/render.py --frames --fps 30 --out /tmp/dscs-frames
 ffmpeg -framerate 30 -i /tmp/dscs-frames/frame_%05d.png \
     -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart docs/demo.mp4
 
-# 8-second README trailer: 75 evenly-spaced frames from 1.7 s, 960×540, 10 fps
+# 8-second README trailer: 80 evenly-spaced frames from 1.7 s, 960×540, 10 fps
 python3 docs/demo-stage/render.py --gif-from-frames /tmp/dscs-frames \
-    --gif-frames 75 --gif-width 960 --gif-colors 256 --gif-start 1.7 \
+    --gif-frames 80 --gif-width 960 --gif-colors 256 --gif-start 1.7 \
     --gif-out docs/demo-hero.gif
 
 # determinism check (same t, different seek order → identical SHA-256)
 python3 docs/demo-stage/render.py --times 4.9 --check
 ```
 
-The trailer samples the film at 10 fps, so it plays as a 7.5 s summary of the
-35-second picture and opens on the fully composed title card. Its palette is
+The trailer samples 80 frames of the film evenly from 1.7 s and plays them at
+10 fps, so it is an 8 s summary of the 35-second picture and opens on the fully
+composed title card (the encoder merges a few identical frames, so the file
+stores 76). Its palette is
 shared by every frame and split in two: half the entries describe the paper
 gradient (taken from the title card, which is mostly backdrop), half describe
 the UI (taken from a montage of later frames). Dithering is off and the frames

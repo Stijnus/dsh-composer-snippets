@@ -165,7 +165,7 @@
     /* status line */
     s.status = null;
     if (t >= C.savedAt && t < 22.45) {
-      s.status = { text: "Saved to ~/.dsh/snippets/standup.md", tone: "ok" };
+      s.status = { text: "Saved to standup.md", tone: "ok" };
     }
     if (t >= C.duplicateAt + 0.12 && t < 26.78) {
       s.status = { text: "Duplicated — review the copy, then save it.", tone: "ok" };
