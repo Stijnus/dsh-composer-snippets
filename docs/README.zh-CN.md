@@ -23,11 +23,20 @@
 | **默认本地** | 插入、列表、编辑和保存都不会调用模型 |
 | **不锁定** | 纯文件：可版本管理、可同步、可用任何编辑器修改 |
 
+## 演示
+
+[![快捷片段 · 8 秒预告](https://cdn.jsdelivr.net/gh/Stijnus/dsh-composer-snippets@main/docs/demo-hero.gif)](https://cdn.jsdelivr.net/gh/Stijnus/dsh-composer-snippets@main/docs/demo.mp4)
+
+<sub>8 秒预告 · 完整 35 秒 1080p 演示：
+[docs/demo.mp4](https://cdn.jsdelivr.net/gh/Stijnus/dsh-composer-snippets@main/docs/demo.mp4)。
+包含片段库与搜索、在 `/` 菜单中插入、`/standup` + 空格触发、编辑并保存文件、
+只读的项目片段，以及最近 24 小时的灵感页。</sub>
+
 ![快捷片段管理页：左侧是可搜索的片段库，右侧是 frontmatter 与正文编辑器](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/preview.jpg?v=0.3.2)
 
 <sub>**片段库** 页：左侧搜索片段，右侧编辑 frontmatter 和正文。自己目录里的片段保存时直接写回 Markdown 文件。</sub>
 
-[快速开始](#快速开始) · [使用](#使用) · [示例](#示例) · [灵感](#从自己的提示词找灵感) · [格式](#片段格式) · [配置](#配置) · [已知限制](#已知限制)
+[演示](#演示) · [快速开始](#快速开始) · [使用](#使用) · [示例](#示例) · [灵感](#从自己的提示词找灵感) · [格式](#片段格式) · [配置](#配置) · [已知限制](#已知限制)
 
 ## 为什么是它
 

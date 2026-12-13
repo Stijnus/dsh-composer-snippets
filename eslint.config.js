@@ -46,4 +46,19 @@ export default [
     files: ['client.js'],
     languageOptions: { sourceType: 'script', globals: browser },
   },
+  {
+    /* The README demo stage is a standalone browser artifact under docs/.
+       It is not shipped and does not participate in the plugin runtime. */
+    files: ['docs/demo-stage/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        ...browser,
+        document: 'readonly',
+        location: 'readonly',
+        requestAnimationFrame: 'readonly',
+        URLSearchParams: 'readonly',
+      },
+    },
+  },
 ]

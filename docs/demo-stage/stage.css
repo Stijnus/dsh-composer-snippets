@@ -1,0 +1,521 @@
+/* dsh-composer-snippets · README demo stage
+ * Deterministic motion stage: all animation state is applied by stage.js from
+ * window.seek(t). No CSS transitions or keyframes are used anywhere — that is
+ * what makes frame capture reproducible.
+ */
+
+:root {
+  --paper: #f4f0e9;
+  --paper-hi: #fbf8f2;
+  --paper-lo: #ebe5da;
+  --ink: #1b1917;
+  --ink-2: #5b554e;
+  --ink-3: #8d857a;
+  --ink-4: #b3a99b;
+  --line: rgba(27, 25, 23, 0.1);
+  --line-soft: rgba(27, 25, 23, 0.06);
+  --accent: #4d6bfe;
+  --accent-ink: #3a55e0;
+  --success: #4aa072;
+  --warn: #c65c4a;
+  --white: #fff;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    system-ui, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --win-radius: 16px;
+  --rail: 444px; /* left paper column reserved for brand, caption, progress */
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: #0e0d0c;
+  overflow: hidden;
+}
+
+body {
+  display: grid;
+  place-items: center;
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+
+/* ── the fixed 1920×1080 stage ─────────────────────────────────────────── */
+
+#stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--paper);
+  transform-origin: center center;
+  isolation: isolate;
+}
+
+/* warm paper backdrop: light from upper left, soft falloff, static grain */
+.paper {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 10% -10%, #fdfbf6 0%, #f6f2eb 38%, #efe9df 72%, #e9e2d6 100%);
+}
+
+.paper::before {
+  /* very soft light pool behind the app window */
+  content: "";
+  position: absolute;
+  left: 260px;
+  top: -180px;
+  width: 1500px;
+  height: 1240px;
+  background: radial-gradient(closest-side, rgba(255, 253, 246, 0.85), rgba(255, 253, 246, 0));
+  pointer-events: none;
+}
+
+.paper::after {
+  /* deterministic film grain */
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='220' height='220' filter='url(%23n)' opacity='0.55'/></svg>");
+  background-size: 220px 220px;
+  opacity: 0.05;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(88% 74% at 58% 42%, rgba(0, 0, 0, 0) 52%, rgba(64, 51, 34, 0.14) 100%);
+  pointer-events: none;
+}
+
+/* ── camera + app window ──────────────────────────────────────────────── */
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.camera {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+  will-change: transform;
+  --z: 1;
+}
+
+.window {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--win-radius);
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgba(38, 32, 24, 0.08),
+    0 1px 2px rgba(38, 32, 24, 0.06),
+    0 14px 34px -10px rgba(38, 32, 24, 0.16),
+    0 48px 90px -36px rgba(38, 32, 24, 0.3),
+    0 90px 160px -70px rgba(38, 32, 24, 0.24);
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  --ui: 0.86111;
+}
+
+/* ── left rail: brand, chapter ticks, caption, progress ───────────────── */
+
+.rail {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.brand {
+  position: absolute;
+  left: 96px;
+  top: 76px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  opacity: 0;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(27, 25, 23, 0.14);
+  border-radius: 6px;
+  background: #1b1917;
+  color: #fff;
+}
+
+.brand-mark svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.brand .name {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.caption {
+  position: absolute;
+  left: 96px;
+  bottom: 118px;
+  width: 300px;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.cap-ticks {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 26px;
+}
+
+.cap-ticks i {
+  display: block;
+  width: 15px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(27, 25, 23, 0.16);
+}
+
+.cap-ticks i.on {
+  background: var(--accent);
+}
+
+.cap-ticks i.past {
+  background: rgba(27, 25, 23, 0.34);
+}
+
+.cap-index {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: var(--accent-ink);
+  text-transform: uppercase;
+}
+
+.cap-title {
+  margin-top: 11px;
+  font-size: 23px;
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+  color: var(--ink);
+}
+
+.cap-sub {
+  margin-top: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  color: var(--ink-2);
+}
+
+.cap-rule {
+  margin-top: 24px;
+  height: 2px;
+  width: 180px;
+  border-radius: 1px;
+  background: rgba(27, 25, 23, 0.1);
+  overflow: hidden;
+}
+
+.cap-rule > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 1px;
+  opacity: 0.85;
+}
+
+/* ── intro / outro title cards ────────────────────────────────────────── */
+
+.card {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.card-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transform-origin: 50% 46%;
+}
+
+.mark {
+  width: 84px;
+  height: 84px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(157deg, #2c2c2e 0%, #1b1b1c 55%, #101011 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 6px 14px -6px rgba(20, 18, 15, 0.45),
+    0 30px 64px -22px rgba(20, 18, 15, 0.5);
+}
+
+.mark svg {
+  width: 46px;
+  height: 46px;
+  display: block;
+  color: #fff;
+}
+
+.mark.small {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+}
+
+.mark.small svg {
+  width: 33px;
+  height: 33px;
+}
+
+.wordmark {
+  margin-top: 34px;
+  font-size: 104px;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: -0.038em;
+  color: var(--ink);
+}
+
+.wordmark.small {
+  margin-top: 24px;
+  font-size: 68px;
+}
+
+.tagline {
+  margin-top: 26px;
+  font-family: var(--mono);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+
+.pills {
+  margin-top: 46px;
+  display: flex;
+  gap: 9px;
+}
+
+.pills span {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.5);
+  font-size: 13px;
+  letter-spacing: -0.005em;
+  color: var(--ink-2);
+}
+
+.cmd {
+  margin-top: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 22px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 14px 34px -22px rgba(38, 32, 24, 0.4);
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.cmd b {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.outro-foot {
+  margin-top: 26px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+/* ── cursor, ripples, key hint (screen space, above the window) ───────── */
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+#ripples {
+  position: absolute;
+  inset: 0;
+}
+
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 36px;
+  opacity: 0;
+  transform-origin: 4px 3px;
+  filter: drop-shadow(0 1.5px 2px rgba(20, 16, 12, 0.22));
+  will-change: transform, opacity;
+  z-index: 2;
+}
+
+.ripple {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 0;
+}
+
+.ripple i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border: 2px solid rgba(77, 107, 254, 0.55);
+  border-radius: 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.keycap {
+  position: absolute;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid rgba(27, 25, 23, 0.16);
+  border-bottom-width: 2px;
+  border-radius: 8px;
+  background: rgba(255, 254, 251, 0.96);
+  box-shadow: 0 6px 16px -6px rgba(20, 16, 12, 0.3);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  opacity: 0;
+  white-space: nowrap;
+  will-change: transform, opacity;
+}
+
+/* ── focus rings (drawn inside the scaled app) ────────────────────────── */
+
+.ringlayer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  --rz: 1;
+}
+
+.hl {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  border-radius: calc(13px / var(--rz));
+  box-shadow:
+    0 0 0 calc(1.9px / var(--rz)) rgba(77, 107, 254, 0.92),
+    0 0 0 calc(5px / var(--rz)) rgba(77, 107, 254, 0.13),
+    0 0 calc(30px / var(--rz)) rgba(77, 107, 254, 0.24);
+  will-change: opacity;
+}
+
+.hl[data-tone="warn"] {
+  box-shadow:
+    0 0 0 calc(1.9px / var(--rz)) rgba(198, 92, 74, 0.9),
+    0 0 0 calc(5px / var(--rz)) rgba(198, 92, 74, 0.12),
+    0 0 calc(30px / var(--rz)) rgba(198, 92, 74, 0.2);
+}
+
+.hl[data-tone="ok"] {
+  box-shadow:
+    0 0 0 calc(1.9px / var(--rz)) rgba(74, 160, 114, 0.9),
+    0 0 0 calc(5px / var(--rz)) rgba(74, 160, 114, 0.14),
+    0 0 calc(30px / var(--rz)) rgba(74, 160, 114, 0.22);
+}
+
+/* ── debug helper (only with ?debug) ─────────────────────────────────── */
+
+#debug {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  display: none;
+}
+
+#debug.on {
+  display: block;
+}
+
+#debug .g {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(77, 107, 254, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(77, 107, 254, 0.14) 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+
+#debug .reads {
+  position: absolute;
+  left: 14px;
+  bottom: 10px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: #2b3f8f;
+  background: rgba(255, 255, 255, 0.86);
+  padding: 4px 8px;
+  border-radius: 5px;
+}

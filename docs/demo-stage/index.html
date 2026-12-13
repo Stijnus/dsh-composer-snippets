@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snippets — demo stage</title>
+    <link rel="stylesheet" href="stage.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="page.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <div class="paper"></div>
+      <div class="vignette"></div>
+
+      <div class="viewport">
+        <div class="camera" id="camera">
+          <div class="window" id="window">
+            <div class="screen" id="screen">
+              <div class="app" id="app">
+                <aside class="side" id="side"></aside>
+                <main class="main" id="main">
+                  <section class="pane pane-page" id="pane-page"></section>
+                  <section class="pane pane-chat" id="pane-chat"></section>
+                  <div class="ringlayer" id="rings">
+                    <i class="hl"></i><i class="hl"></i><i class="hl"></i>
+                  </div>
+                </main>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rail">
+        <div class="brand">
+          <span class="brand-mark">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <rect x="3" y="3.5" width="14" height="13" rx="3" />
+              <path d="M6.5 8h7M6.5 11.5h4.5" stroke-linecap="round" />
+            </svg>
+          </span>
+          <span class="name">snippets</span>
+        </div>
+
+        <div class="caption">
+          <div class="cap-ticks"></div>
+          <div class="cap-index">01 / 07</div>
+          <div class="cap-title"></div>
+          <div class="cap-sub"></div>
+          <div class="cap-rule"><i></i></div>
+        </div>
+      </div>
+
+      <div class="card" id="intro">
+        <div class="card-inner">
+          <div class="mark">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="3" y="3.5" width="14" height="13" rx="3" />
+              <path d="M6.5 8h7M6.5 11.5h4.5" stroke-linecap="round" />
+            </svg>
+          </div>
+          <h1 class="wordmark">Snippets</h1>
+          <div class="tagline">Your prompts, one keystroke away</div>
+          <div class="pills">
+            <span>Library</span><span>/ triggers</span><span>Editor</span><span>Ideas</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="outro">
+        <div class="card-inner">
+          <div class="mark small">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="3" y="3.5" width="14" height="13" rx="3" />
+              <path d="M6.5 8h7M6.5 11.5h4.5" stroke-linecap="round" />
+            </svg>
+          </div>
+          <h2 class="wordmark small">Snippets</h2>
+          <div class="tagline">Markdown files you own, one / away.</div>
+          <div class="cmd"><b>$</b><span>dsh plugin --profile &lt;profile&gt; add dsh-composer-snippets</span></div>
+          <div class="outro-foot">Library · / triggers · Editor · Ideas</div>
+        </div>
+      </div>
+
+      <div class="overlay" id="overlay">
+        <div id="ripples"></div>
+        <div class="keycap" id="keycap"><span></span></div>
+        <svg class="cursor" id="cursor" viewBox="0 0 26 30" fill="none" aria-hidden="true">
+          <path
+            fill="#ffffff"
+            stroke="#1b1917"
+            stroke-width="1.15"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            d="M6.35 14.2V6.55c0-1.12.76-1.93 1.77-1.93 1 0 1.76.8 1.76 1.93v6.06h.09V4.55c0-1.1.79-1.96 1.81-1.96 1.01 0 1.8.86 1.8 1.96v8.08h.09V6.16c0-1.06.76-1.88 1.74-1.88.97 0 1.72.82 1.72 1.88v8.3h.09V8.55c0-1 .73-1.78 1.68-1.78.94 0 1.65.78 1.65 1.78v8.05c0 5.26-3.24 8.4-8.2 8.4-3.94 0-6.38-2.23-8.08-5.77l-2.13-4.45c-.43-.9.02-1.94.95-2.29.83-.31 1.76.03 2.18.81l1.6 3.29z"
+          />
+        </svg>
+      </div>
+
+      <div id="debug"></div>
+    </div>
+
+    <script src="defaults.js"></script>
+    <script src="timeline.js"></script>
+    <script src="app.js"></script>
+    <script src="stage.js"></script>
+  </body>
+</html>

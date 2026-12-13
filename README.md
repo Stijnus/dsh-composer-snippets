@@ -33,9 +33,13 @@ in the plugin is the one you start from Ideas.
 
 ## Demo
 
-![Snippets library, slash insertion, and the Ideas tab](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/demo.gif?v=0.3.2)
+[![Snippets · 8-second trailer](https://cdn.jsdelivr.net/gh/Stijnus/dsh-composer-snippets@main/docs/demo-hero.gif)](https://cdn.jsdelivr.net/gh/Stijnus/dsh-composer-snippets@main/docs/demo.mp4)
 
-<sub>Captured UI states, animated · library, /trigger insert, and Ideas from your last 24 hours.</sub>
+<sub>8-second trailer · full 35-second 1080p tour:
+[docs/demo.mp4](https://cdn.jsdelivr.net/gh/Stijnus/dsh-composer-snippets@main/docs/demo.mp4).
+Covers the library and its search, `/` insertion, the `/standup` + Space
+trigger, editing and saving a file, a read-only project snippet, and Ideas from
+the last 24 hours.</sub>
 
 [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
@@ -487,6 +491,11 @@ conversation input machine applying `text` outcomes from menu picks and Space
 adjudication. The host uses the `webServer`, `connection`, and `commands`
 services and accepts only owner peers on its endpoints. Re-test those contracts
 before widening the compatibility range.
+
+The README demo is a reproducible motion stage in
+[`docs/demo-stage/`](docs/demo-stage/STORYBOARD.md): `window.seek(t)` renders any
+of its 1044 frames deterministically, and `render.py` exports the stills, the
+trailer GIF, and the 1080p film.
 
 Release flow: [RELEASING.md](RELEASING.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
