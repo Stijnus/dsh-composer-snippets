@@ -50,6 +50,9 @@
 
 ## 快速开始
 
+> **最低要求：DeepSeek Harness 0.3.0-rc.1。** 0.2.x 不再支持；仍在使用 0.2.x
+> 请留在 `dsh-composer-snippets@0.3.0`。
+
 需要 **DeepSeek Harness `>=0.3.0-rc.1 <0.4.0-0`**（桌面版或 Web 界面）。
 当前版本：[npm 上的最新版本](https://www.npmjs.com/package/dsh-composer-snippets)。
 
