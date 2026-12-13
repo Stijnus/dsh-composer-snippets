@@ -14,6 +14,13 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
+`0.3.2` was published from the `v0.3.2` tag (workflow run `49098392883`);
+registry shasum `c8b1dda90ed3fd636774dd6391bce745c2937e90`, and npm reports a
+SLSA provenance attestation naming `release.yml`. It is a documentation-only
+release: the npm README states the `0.3.0-rc.1` minimum and the CHANGELOG records
+the 0.2.x support drop. GitHub Release:
+`https://github.com/Stijnus/dsh-composer-snippets/releases/tag/v0.3.2`.
+
 `0.3.1` was published from the `v0.3.1` tag (workflow run `49097837126`);
 registry shasum `ec033284d8da9b5a5180c4ef5eea2a7202061866`, and npm reports a
 SLSA provenance attestation naming `release.yml`. It injects
