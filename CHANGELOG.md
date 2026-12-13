@@ -4,6 +4,14 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- Inject `connection.authentication` alongside `connection`, so
+  `ctx.connection.admit()` resolves the credential verifier on DSH 0.3.0-rc.1.
+  The Host now requires `>=0.3.0-rc.1`; 0.2.x is no longer supported.
+
 ## 0.3.0 — 2026-12-12
 
 ### Added

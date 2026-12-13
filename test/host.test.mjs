@@ -9,6 +9,7 @@ import {
   buildSuggestionPrompt,
   buildSuggestionSystemPrompt,
   collectPromptUsage,
+  inject,
   loadCatalog,
   parseFrontmatter,
   parseSnippetMarkdown,
@@ -97,6 +98,11 @@ function fakeHost(admit = () => ({ peer: { principal: { kind: 'owner' } } }), se
   }
   return { ctx, captured }
 }
+
+test('injects both connection services so admit() resolves on DSH 0.3', () => {
+  assert.ok(inject.includes('connection'))
+  assert.ok(inject.includes('connection.authentication'))
+})
 
 test('parseFrontmatter splits metadata from the body', () => {
   const { data, body } = parseFrontmatter('---\ntitle: Hello\ntags: [a, b]\n---\nBody line\n')

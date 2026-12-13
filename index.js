@@ -27,8 +27,14 @@ import { fileURLToPath } from 'node:url'
 /** Loader row name. */
 export const name = 'composer-snippets'
 
-/** Host services owned by the web composition. */
-export const inject = ['connection', 'webServer', 'commands']
+/**
+ * Host services owned by the web composition.
+ *
+ * `connection.admit()` resolves its credential verifier through the
+ * `connection.authentication` sub-service, so a Host that splits the two
+ * (DSH 0.3.0 and later) requires the caller to inject both names.
+ */
+export const inject = ['connection', 'connection.authentication', 'webServer', 'commands']
 
 /** Same-origin catalog endpoint read by the browser half. */
 const CATALOG_PATH = '/snippets/catalog'
