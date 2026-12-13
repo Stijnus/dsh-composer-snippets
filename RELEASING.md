@@ -176,8 +176,10 @@ run.
 
 ## Compatibility checks
 
-The compatibility range starts at the tested Harness `0.2.1-rc.3` and excludes
-`0.3.0`. Re-test before widening it. The client registers into the shipped
+The compatibility range starts at the tested Harness `0.3.0-rc.1`, where
+`connection.admit()` resolves its verifier through the `connection.authentication`
+sub-service; the Host injects both names. Earlier Hosts do not provide the
+sub-service. Re-test before widening it. The client registers into the shipped
 input-trigger service (`ctx.inputTriggers.registerSource`) and relies on the
 conversation input machine applying `text` outcomes from menu picks and Space
 adjudication. The Host uses the `webServer`, `connection`, and `commands`
