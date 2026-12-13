@@ -1,0 +1,341 @@
+# dsh-skills-studio
+
+[![npm](https://img.shields.io/npm/v/dsh-skills-studio)](https://www.npmjs.com/package/dsh-skills-studio)
+[![tests](https://github.com/Stijnus/dsh-skills-studio/actions/workflows/test.yml/badge.svg)](https://github.com/Stijnus/dsh-skills-studio/actions/workflows/test.yml)
+[![license](https://img.shields.io/npm/l/dsh-skills-studio)](LICENSE)
+[![topic](https://img.shields.io/badge/topic-dsh--plugin-blue)](https://github.com/topics/dsh-plugin)
+
+A **Skills** page for DeepSeek Harness Settings: every installed agent skill per
+discovery root, what the registry actually serves to agents, installs from skill
+libraries, and an editor that writes real `SKILL.md` files on disk. Conflicting
+saves are blocked before they touch the filesystem. Writes stay inside one
+configured root; no model calls, no shell, no network.
+
+**Current release: [latest on npm](https://www.npmjs.com/package/dsh-skills-studio)** · [Install](#install) · [Upgrade from 0.1.x](#upgrading-from-01x-and-dsh-skills-manager)
+
+- **Installed** — every skill discovered in the local DSH skill roots, grouped
+  per root and sorted by rank. Rows show name, description, bundle vs flat,
+  invocation flags, rank and shadowing. Entries in the writable root get
+  **Edit** and **Delete**; read-only roots get a **Read-only** tag.
+- **Available** — skills from configured skill-pack **libraries** with
+  **Install**, **Update** and **Installed** status, plus read-only skills that
+  plugin bundles contribute to the live registry under **From plugins**.
+- **Add / Edit** — a real form for name, description, when-to-use, invocation
+  flags and body. It writes `<root>/<name>/SKILL.md` or `<root>/<name>.md`
+  atomically with `expectedSha256`, so an external edit is never silently
+  overwritten.
+- **Conflicts before save** — duplicate names across roots, flat-vs-bundle
+  alias collisions and description overlap are detected *before* writing.
+  Blocking conflicts return 409 and the page explains why. **Force save** is
+  offered only for name shadowing, never for invalid fields or stale files.
+- **Live proof agents can see it** — after each mutation the host asks
+  `ctx.skills` what the registry serves and reports `visible: true` ("Saved ·
+  agents can see it now"), `visible: false` after a polling deadline, or
+  `checked: false` when the host-scope view cannot see the per-session
+  filesystem provider.
+
+## Demo
+
+![Skills Studio: installed, available, add/edit, and conflict blocking](https://raw.githubusercontent.com/Stijnus/dsh-skills-studio/main/docs/demo.gif?v=0.2.7)
+
+<sub>Captured UI states, animated · installed, available, add/edit, and conflict blocking.</sub>
+
+[Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
+
+## Quick start
+
+```sh
+dsh plugin --profile web add dsh-skills-studio
+```
+
+Restart the Harness (or refresh the Web UI). A **Skills** section appears in
+Settings.
+
+<sub>More from this suite: [Moodboard](https://github.com/Stijnus/dsh-moodboard) · [Composer Predictions](https://github.com/Stijnus/dsh-composer-predictions) · [Workspace Status](https://github.com/Stijnus/dsh-workspace-status) · [Workspace Studio](https://github.com/Stijnus/dsh-workspace-studio) · [Prompt Rewrite](https://github.com/Stijnus/dsh-prompt-rewrite) · [Snippets](https://github.com/Stijnus/dsh-composer-snippets) · [Rev Eng](https://github.com/Stijnus/dsh-rev-eng)</sub>
+
+<sub>⭐ If this saves you a step, a star helps the next DSH user find it.</sub>
+
+## Install
+
+Requires Harness `>=0.2.1-rc.5 <0.2.2-rc.1 || >=0.2.2-rc.1 <0.2.3-0` and Node
+`>=22`. The E2E captures come from `0.2.1-rc.5`; the session authentication
+checks ran on `0.2.2-rc.5`. `0.2.3` alphas are deliberately not claimed until
+the plugin has been exercised against one.
+
+### From npm
+
+```bash
+# latest release
+dsh plugin --profile <profile> add dsh-skills-studio
+
+# pin a version
+dsh plugin --profile <profile> add dsh-skills-studio@0.2.7
+```
+
+The package is unscoped `dsh-skills-studio`. It is independent of the two
+third-party packages that share the older name: the scoped
+[`@michengai/dsh-skills-manager`](https://github.com/MichengAI/dsh-skills-manager)
+and the unrelated unscoped `dsh-skills-manager`; it publishes under neither.
+
+### From a local checkout
+
+```bash
+git clone https://github.com/Stijnus/dsh-skills-studio.git
+cd dsh-skills-studio
+DSH_HOME=/tmp/dsh-skills-dev dsh plugin --profile web add link:$PWD
+DSH_HOME=/tmp/dsh-skills-dev dsh --profile web --port 53999 --no-open
+```
+
+A linked checkout is picked up when the profile recomposes. Replacing a
+published package needs a restart, not just a profile reload; see
+[Upgrading](#upgrading-from-01x-and-dsh-skills-manager).
+
+### Desktop app
+
+Use **Settings → Plugins → install bundle** with this directory as the target.
+The shell performs the package operation and recomposes the app, so the
+**Skills** section appears immediately; restart only when the shell reports
+`restart-required`.
+
+Declare a linked checkout with
+`dsh plugin --profile desktop add link:<this directory>`. The market reads
+`dependencies` from the profile manifest, not `node_modules`, so a hand-managed
+symlink alone still shows **Install** in Discover. Supply `libraries` with an
+`- id: skills-studio` patch override so the bundle's own row is not duplicated.
+
+### From the market index
+
+Add the suite index to Discover (**Plugins → Discover → Index sources**):
+
+```
+https://raw.githubusercontent.com/Stijnus/dsh-skills-studio/main/market-index.json
+```
+
+It pins `dsh-skills-studio` at 0.2.7 under **Skills**.
+
+## Upgrading from 0.1.x (and `dsh-skills-manager`)
+
+0.2.0 finished the rename and is intentionally breaking. The bundle row id, the
+Cordis plugin name, the HTTP prefix and the health name all changed:
+
+| | 0.1.x | 0.2.0 |
+|---|---|---|
+| bundle row id | `skills-manager` | `skills-studio` |
+| HTTP prefix | `/skills-manager/api` | `/skills-studio/api` |
+| health name | `dsh-skills-manager` | `dsh-skills-studio` |
+| client module id | `skills-manager-client` | `skills-studio-client` |
+
+Profile patches are keyed by row id. An override written for the old row (for
+example `- id: skills-manager` with `libraries` or `writableRoot`) is reported
+as `patch: entry "skills-manager" not found` and dropped, so the plugin falls
+back to defaults.
+
+1. Remove the old install (skip if you never installed it):
+   `dsh plugin --profile <profile> remove @stijnus/dsh-skills-manager`, or
+   whichever spec you used (`dsh-skills-manager`, `link:…`). For a hand-managed
+   profile, delete the old `node_modules` link and its `- insert:` row.
+2. Rename the row in every patch that configures this plugin:
+   `id: skills-manager` → `id: skills-studio` and `name: 'dsh-skills-manager'` →
+   `name: 'dsh-skills-studio'`, keeping the `config` block (`libraries`,
+   `writableRoot`, `agentsHome`, `customSkillDirs`).
+3. Install 0.2.7 and restart the app; a replaced JavaScript package is loaded
+   fresh on restart.
+4. Confirm the composed config: `dsh --profile <profile> --dump-config` should
+   show exactly one `skills-studio` row with your libraries and writable root.
+5. Update direct API consumers to `/skills-studio/api/...` and expect
+   `name: "dsh-skills-studio"` from `/health`. Reload any Settings tab left open
+   across the upgrade — its old client still calls the old prefix.
+
+## Usage
+
+1. Open **Settings → Skills**.
+2. The stat strip counts **Installed**, **Available** and **Conflicts**. Search
+   filters by name and description; the segmented control switches between
+   **Installed** and **Available**.
+3. On **Installed**, use **Edit** or **Delete** on a writable row; **Delete**
+   confirms in place before removing the file.
+4. On **Available**, use **Install** on a library skill, or **Update** to replace
+   the installed copy after a confirmation.
+5. Use **Add skill** to open the editor. Nothing is written until **Save**
+   succeeds; validation runs as you type.
+
+The page is one settings section, not a dialog. Groups carry an eyebrow label
+per root, and each row shows a monogram tile, a two-line description and small
+`bundle`/`flat` and `model`/`user` badges. Conflicts appear in a banner above
+the list; the editor adds a **Blocking conflicts** panel and keeps **Save**
+disabled until the draft is valid. A successful save reports "Saved · agents can
+see it now" or explains that the host cannot observe the session catalog.
+
+## How it works
+
+- **Host half** — `index.js` registers the `/skills-studio` prefix route and
+  normalizes config at load time, so a malformed row fails loudly. `src/scan.js`
+  discovers skills one level deep per root and computes library status;
+  `src/validate.js` owns field and conflict rules; `src/mutate.js` writes
+  atomically with path containment, symlink rejection and a serialized mutation
+  chain. `src/api.js` serves the JSON routes and the registry probe.
+- **Client half** — `client.js` registers the `settings` section (id `skills`,
+  order 40), fetches `/state` on mount and after every mutation, and debounces
+  draft validation by 350 ms. Every POST sends `content-type: application/json`
+  plus `x-dsh-skills-studio: 1` with same-origin credentials and rides the
+  browser's signed Harness session cookie. An `error.code` of
+  `session-required` tells the page to ask for a reload and sign-in.
+- **Registry probe** — after create, update, install or delete the host asks
+  `ctx.skills.list({ cwd })` for up to 2 seconds (polling every 50 ms). It
+  reports `{ checked, visible, ... }` and never fails the request over a missed
+  visibility deadline. In the real desktop composition the local filesystem
+  provider lives in the per-session agent preset layer, so the host-scope view
+  truthfully returns `checked: false` instead of claiming a false negative.
+
+### HTTP API
+
+Prefix `/skills-studio/api`, JSON, `cache-control: no-store`, body cap 1 MiB.
+The prefix moved from `/skills-manager/api` in 0.2.0, and there is no
+unauthenticated endpoint.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /state?cwd=` | Roots, installed skills, libraries with installed/update/available status, live registry catalog, conflicts, stats |
+| `GET /skill?rootId=&relPath=` | One skill with its full instruction text |
+| `POST /validate` | Dry-run field validation plus conflicts and warnings for a create/update draft. A well-formed but invalid draft answers `200` with `ok:false` |
+| `POST /save` | Create or update, with an atomic write, optimistic sha and the registry visibility probe |
+| `POST /delete` | Remove an entry from a writable root (expected sha required) |
+| `POST /install` | Copy a library skill into the writable root (update requires `overwrite` plus expected sha) |
+| `GET /health` | Liveness, state version and resolved roots (session required) |
+
+Mutating routes are guarded before the body is read: they require the shipped
+client's `x-dsh-skills-studio: 1` header and `content-type: application/json`,
+and reject a cross-host `Origin` (`403`; `415` for a non-JSON type). They also
+require an **authenticated Harness session** through the web client's
+Connection service (`ctx.connection.requestRejection`), which verifies the
+signed browser cookie or `/connect` credential. A missing or expired credential
+answers `401 session-required`; a failed trust fence answers `403`; a profile
+with no web client answers `503 session-unavailable` instead of accepting the
+write. `/state`, `/skill` (0.2.6) and `/health` (0.2.7) require the same session.
+
+The full request/response contract, conflict rules and write format are in
+[`CONTRACT.md`](CONTRACT.md).
+
+## Configuration
+
+All fields are optional. Config is validated at apply time; a malformed value
+throws instead of silently defaulting.
+
+```yaml
+- id: skills-studio
+  name: dsh-skills-studio
+  config:
+    agentsHome: "~/.agents"           # default: $DSH_AGENTS_HOME or ~/.agents
+    dshHome: "~/.dsh"                 # default: $DSH_HOME or ~/.dsh
+    writableRoot: "~/.agents/skills"  # default: <agentsHome>/skills; only writable root
+    includeUserDshRoot: true          # scan <dshHome>/skills read-only
+    includeProjectRoots: true         # scan project roots when a cwd is supplied
+    customSkillDirs: []               # extra read-only roots, rank 300
+    libraries:
+      - id: deepseek-stack
+        label: deepseek-stack
+        path: /absolute/path/to/ds-stack/skills
+      - id: deepseek-stack-aliases
+        label: deepseek-stack aliases
+        path: /absolute/path/to/ds-stack/aliases
+    maxSkillBytes: 262144             # instruction body cap
+```
+
+Only the writable root is ever written; pointing `writableRoot` elsewhere adds
+a **My skills** root. `customSkillDirs` roots are read-only at rank 300. The
+deepseek-stack example makes 29 bundle skills and 6 flat alias files visible in
+**Available**, with installed/update status computed against the writable root;
+being flat files, the aliases need their own library entry.
+
+## Privacy and limits
+
+- Everything runs locally: no model calls, no network connection, no shell
+  command; the plugin only reads and writes skill files.
+- Writes stay inside the configured writable root. Path traversal, absolute
+  `relPath` values, backslashes, NUL bytes and symlinks are rejected; skill
+  bodies are capped at 256 KiB and request bodies at 1 MiB.
+- Deletions are limited to scanned entries under the writable root and require
+  the exact sha256 the UI read, so an externally changed file is refused as
+  `stale` instead of removed.
+- Discovery is one level deep per root, matching the shipped filesystem
+  provider; nested skill trees are not discovered. Project roots also need a
+  `cwd`, forwarded from the optional `sessions` service when available; without
+  one they are skipped.
+- The visibility probe reports what the host-scope `ctx.skills` view serves. In
+  the desktop composition it returns `checked: false` and the UI says the
+  session catalog cannot be verified from here; the provider's watcher still
+  surfaces the change on the agent's next step.
+- The HTTP surface requires an authenticated Harness session. A profile that
+  mounts no web client refuses writes with `503 session-unavailable`.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `patch: entry "skills-manager" not found` | Profile patch still targets the 0.1.x row id | Rename the row to `skills-studio` and keep its `config` block |
+| `401 session-required` | Expired or missing Harness session cookie | Reload the page and sign in again; the plugin never accepts unauthenticated writes |
+| `503 session-unavailable` | The profile mounts no web client to authenticate against | Install the plugin in a profile with the web client, or use the desktop app |
+| `409` with a duplicate-name or alias-collision conflict | The same skill name would shadow another root | Pick a unique name, or tick **force save** only to accept shadowing; field errors can never be forced |
+| `409 stale` on save or delete | The file changed after the editor read it | Refresh, reopen the entry, and apply your edit to the current text |
+| Discover shows **Install** for a linked checkout | The profile manifest does not declare the package | Run `dsh plugin --profile desktop add link:<directory>` |
+| Save succeeds but the page says the catalog cannot be verified | The host-scope registry view cannot see the session's filesystem provider | Not an error; agents pick the change up on their next step |
+
+## Verification
+
+- Host logic: `node --test` → 109 tests, no dependencies, temp dirs only.
+- Session authentication (0.2.4): verified on a scratch `dsh web` instance and
+  a real Chrome page — an unauthenticated POST gets `401 session-required` with
+  no file written, a token-exchanged cookie saves and deletes, and a cookie
+  replayed against another authority gets `401`. Reads and `/health` require the
+  same session since 0.2.6 and 0.2.7. Evidence:
+  [SKILLS-VERIFICATION.md](https://github.com/Stijnus/dsh-skills-studio/blob/main/SKILLS-VERIFICATION.md).
+- Independent end-to-end verification (0.1.1, pre-rename): 61/61 host API
+  assertions against a scratch DSH instance, 28/28 browser GUI assertions
+  (add/edit/delete/install, duplicate blocked before save, a11y, light and
+  dark), and live desktop delivery with HMR and no restart. The 0.2.0 rename
+  changes identifiers only and was re-checked with unit and syntax tests
+  (105/105), not re-run through the E2E harnesses.
+- Baseline audit: [SKILLS-AUDIT.md](https://github.com/Stijnus/dsh-skills-studio/blob/main/SKILLS-AUDIT.md).
+
+## Development
+
+```bash
+node --test
+npm run check
+```
+
+`npm run check` runs `node --check` on both halves and every file in `src/`. The
+tests cover config normalization, root resolution, frontmatter round-trips,
+scanning, validation and conflicts, atomic mutations, path traversal and API
+routing against fake registries; they write only under `os.tmpdir()` and never
+touch `~/.agents` or a real profile. For an isolated manual run, install the
+checkout with `link:$PWD` under a throwaway `DSH_HOME` (see
+[From a local checkout](#from-a-local-checkout)) and pass the overlay config
+with `--patch`. Releases are tagged `vX.Y.Z`; `prepublishOnly` checks both halves
+and runs the tests before publishing.
+
+## Uninstall
+
+Remove the bundle and restart the Harness:
+
+```bash
+dsh plugin --profile <profile> remove dsh-skills-studio
+```
+
+Also drop any `- id: skills-studio` override from your profile patch. The plugin
+ships no uninstall hook, so skill files it wrote stay in the writable root.
+
+## Changelog
+
+See [CHANGELOG.md](https://github.com/Stijnus/dsh-skills-studio/blob/main/CHANGELOG.md).
+
+## Contributing
+
+Issues and pull requests are welcome. For bug reports, include your Harness
+version, plugin version, the Settings state you were looking at, and steps to
+reproduce; omit private skill text and anything from your profile you do not
+want to share.
+
+## License
+
+MIT

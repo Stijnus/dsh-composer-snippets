@@ -1,0 +1,416 @@
+# dsh-workspace-status
+
+[English](./README.md) · [中文](./README.zh-CN.md)
+
+[![npm](https://img.shields.io/npm/v/dsh-workspace-status)](https://www.npmjs.com/package/dsh-workspace-status)
+[![npm provenance](https://img.shields.io/badge/npm%20provenance-SLSA%20v1-brightgreen)](https://www.npmjs.com/package/dsh-workspace-status)
+[![test](https://github.com/Stijnus/dsh-workspace-status/actions/workflows/test.yml/badge.svg)](https://github.com/Stijnus/dsh-workspace-status/actions/workflows/test.yml)
+[![license](https://img.shields.io/npm/l/dsh-workspace-status)](LICENSE)
+[![topic](https://img.shields.io/badge/topic-dsh--plugin-blue)](https://github.com/topics/dsh-plugin)
+
+Sidebar upgrades for **DeepSeek Harness**: a status mark on every workspace row,
+rails for what is waiting, running or newly finished, and a pinned section that
+can notify you. It decorates the shipped sidebar rather than replacing it;
+search, menus, drag order and directory picking stay native. Its one hard
+dependency is two internal DOM details, so a future rename degrades to "no mark
+/ no section", not a broken sidebar.
+
+**Current release: [latest on npm](https://www.npmjs.com/package/dsh-workspace-status)** · [Install or update](#install) · [中文说明](#中文说明)
+
+- **Status marks** — amber dot for waiting, spinning blue ring for a running turn
+  or subagent, green dot for an unopened finish; one per folder row.
+- **Three rails** — **Waiting for you** (oldest wait first), **Active now**
+  (newest activity first), and **Recently done** (unread finishes in the last
+  hour), flattened above the tree so a collapsed group hides nothing.
+- **Pinned conversations** — pins lifted into a per-workspace section with live
+  dots, relative times and one-click unpin.
+- **Pinned-only notifications** — a background desktop notification, an in-app
+  notice whenever notifications are on, and a bell plus optional chime.
+- **Fork markers** — branch glyph, indent and parent-name tooltip.
+
+## Demo
+
+![Workspace status marks, pinned section, and pinned-only notifications](https://raw.githubusercontent.com/Stijnus/dsh-workspace-status/main/docs/demo.gif?v=0.4.1)
+
+<sub>Captured UI states, animated · status marks, the pinned section, and pinned-only notifications.</sub>
+
+[Install and compatibility](#install) · [Usage](#usage) · [Verify](#verify) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
+
+## Quick start
+
+```sh
+dsh plugin --profile web add dsh-workspace-status
+```
+
+Restart the Harness (or refresh the Web UI). Workspace rows gain a colored status
+mark; pin a conversation to see the Pinned section and its bell and speaker
+controls.
+
+<sub>More from this suite: [Moodboard](https://github.com/Stijnus/dsh-moodboard) · [Composer Predictions](https://github.com/Stijnus/dsh-composer-predictions) · [Workspace Studio](https://github.com/Stijnus/dsh-workspace-studio) · [Prompt Rewrite](https://github.com/Stijnus/dsh-prompt-rewrite) · [Snippets](https://github.com/Stijnus/dsh-composer-snippets) · [Skills Studio](https://github.com/Stijnus/dsh-skills-studio) · [Rev Eng](https://github.com/Stijnus/dsh-rev-eng)</sub>
+
+<sub>⭐ If this saves you a step, a star helps the next DSH user find it.</sub>
+
+## Status marks
+
+Harness draws a status dot on every conversation row but nothing on the folder
+row above it. Collapse a group and the folder cannot tell you that a session
+inside is stuck on an approval or still running.
+
+| Mark | Meaning | Color |
+|---|---|---|
+| solid dot | a session is waiting for you — approval, plan review, or an answer | amber (`--dsw-alias-state-warn-primary`) |
+| stroked ring, spinning | a session is running, including a running subagent | blue (`--dsw-static-deepseek-450`) |
+| solid dot | a session finished recently and was not opened since | green (`--dsw-alias-state-success-primary`) |
+
+The mark is the folder row's trailing pseudo-element, beside the row actions; it
+never displaces the title and shows for expanded and collapsed groups alike. A
+hidden sentence describes the same state to screen-reader users (for example,
+"Workspace activity: 1 waiting for you, 2 running — api, web"), listing up to
+four workspace names and then "and N more".
+
+![Four sidebar rows: api waiting (amber dot), web running (blue ring), docs recently finished (green dot), sandbox idle (no mark)](https://raw.githubusercontent.com/Stijnus/dsh-workspace-status/main/docs/preview-mock.png?v=0.4.1)
+
+<sub>Design preview: the plugin's stylesheet over a local reproduction of the sidebar row DOM and theme tokens, not a live screenshot. The shipped app draws the same marks on real rows.</sub>
+
+### Rules for workspace marks
+
+- **Precedence matches the shipped session row:** waiting beats running, which
+  beats the finished reminder. One mark per workspace; the hidden description
+  still reports every count.
+- **Subagents count as their parent's activity.** A running child keeps the parent
+  workspace marked after the parent settles; subagent rows never mark.
+- **Archived sessions are ignored**, like the default browser view.
+- **The finished mark is a notice, not a flag.** It lapses one hour after the
+  session's last update, or one hour after the plugin watched it stop if later.
+- **Ungrouped sessions** mark the "Ungrouped" bucket row; when idle there is no
+  mark and no hidden sentence. Reduced motion stops the ring and dims it.
+
+## Waiting for you
+
+The top rail answers "what needs me right now" without opening a group: every
+conversation with a pending interaction — approval, plan review, question or
+another wait — once, **oldest wait first**, with its reason, workspace and
+relative time. A turn blocked on an approval stays here, not in Active now.
+Clicking a row opens the conversation, which leaves once the host clears the
+interaction; pinned conversations are also listed in Pinned. The rail follows
+the feed rather than polling, caps its height, scrolls on its own, remembers
+its collapsed state and disappears when nothing is pending.
+
+## Active now
+
+The rail below **Waiting for you** lists every conversation with a running turn
+or subagent, once across all workspaces, newest activity first. Waiting rows stay
+in **Waiting for you** and pinned rows in **Pinned**. A row shows the live mark,
+title, workspace, running-agent count when subagents are live and relative time;
+hovering names the agents. Clicking opens the conversation, expanded or not. It
+follows the feed (no polling), caps its height, remembers its collapsed state,
+and drops a row to **Recently done** when its turn stops.
+
+## Recently done
+
+The catch-up rail sits under **Active now**. It lists conversations whose turn
+finished unread within the same one-hour notice window, newest finish first. A row
+carries the green finished dot, the title, its workspace, the **Finished** label
+and the relative finish time; opening it clears the row. A finish this mount
+watched uses the observed stop time, so a long turn is not dated by its last
+prompt; an earlier finish falls back to the update time. Running conversations
+stay in **Active now**, waiting ones in **Waiting for you**, pinned ones in
+**Pinned**. The rail collapses with a remembered state, caps its height and
+disappears when nothing is unread.
+
+## Pinned conversations
+
+Pinning is the shipped Harness action (row hover button or the row **…** menu).
+A pinned row is lifted into a **Pinned** section between the panel rows and the
+**Workspaces** header, grouped per workspace with the same 34px folder row, blue
+active-folder color and a small count. Each row shows its live status dot,
+relative time, current-session highlight and a filled **pin icon**; clicking the
+pin unpins immediately, with no restart. A summary line counts pins waiting for
+you or running; the header and groups collapse with remembered state, and the
+section caps its height and scrolls on its own.
+
+The pin set is the registry-global `pinnedSessionIds` feed, persisted by the Host
+in the profile workspace registry, so the same pins return after relaunch. Search
+is untouched: pinned conversations still appear in results, while the regular
+tree hides the lifted rows with generated `display:none` rules. The workspace
+header stays (so *New session* remains reachable), so an all-pinned workspace may
+read as an empty group under **Workspaces**.
+
+## Pinned notifications
+
+The bell in the Pinned header controls notifications; the speaker adds an optional
+chime. Both persist in browser storage, defaulting to **on, sound off**. Only
+transitions fire, only for pinned conversations: a pin **starts waiting for you**
+(approval, plan review or question — the notice names the reason and workspace),
+or a pin **finishes unread** (a running session stops and its completion mark is
+still unread).
+
+The first observation after mount is silent, so reloading replays nothing;
+repeated renders of the same wait are quiet, a change of reason (approval →
+question) is new, and a finish fires once per run. Turning notifications on does
+not replay missed events.
+
+While notifications are on:
+
+- a **desktop/OS notification** when the window is in the background and
+  permission is granted; clicking it focuses the app and opens the conversation;
+- an **in-app notice** is always added inside the pinned section, also when
+  focused or blocked by the OS, with icon, title and reason; click to open or
+  dismiss with **×**. The latest three stay, auto-dismissing after eight seconds;
+- the conversation you are already viewing is skipped while focused.
+
+If permission has not been asked yet, clicking the bell requests it and shows a
+test notice; otherwise each click toggles notifications, and turning them on
+shows one test notice. In-app notices need no permission; a refusal leaves them
+working with a tooltip saying so. Notifications are client-side: no email, IM or
+web push, and none for unpinned sessions.
+
+## Install
+
+Requires Harness `>=0.2.1-rc.2 <0.3.0-0` (developed and verified against
+`0.2.1-rc.3`) on the Web and Desktop clients. Node `>=22.18.0` is needed for the
+build-free package and its tests. There are no host services, no plugin settings
+and no model-visible tools or prompt changes; pins are the shipped Workspace
+registry pin set.
+
+```sh
+dsh plugin --profile <profile> add dsh-workspace-status
+```
+
+Use the profile that runs your client — `desktop` for the macOS/Windows app,
+`web` for `dsh web`. For a local checkout, pass its absolute path instead:
+`dsh plugin --profile desktop add /absolute/path/to/dsh-workspace-status`.
+
+`dsh plugin add` links the checkout and appends this package to
+`dsh.profile.bundles` because it declares `dsh.bundle`; sidebar → **Plugins** →
+**Add plugin** does the same. The host half contributes nothing, but the profile
+composition changes, so restart the profile's Host (quit and reopen, or restart
+`dsh web`), then reload the page if the client half does not appear.
+
+Or add the package's market index under **Plugins → Discover → Index sources**:
+
+```
+https://raw.githubusercontent.com/Stijnus/dsh-workspace-status/main/market-index.json
+```
+
+Without the CLI, copy the package into the profile's `node_modules`, append it to
+`dsh.profile.bundles` and insert the `cordis.patch.yml` row into the patch layer.
+To remove it, run `dsh plugin --profile <profile> remove dsh-workspace-status`
+and restart the Host; the mount, stylesheet and inserted section go with it, and
+pins remain the shipped registry state.
+
+## Usage
+
+1. Start a session inside a workspace and collapse its group — the folder row
+   keeps a spinning blue ring while the turn runs, an amber dot when it needs an
+   approval, and a green dot after it finishes unread.
+2. Trigger an approval, plan review or question in another workspace — the
+   conversation appears under **Waiting for you**, oldest wait first. A running
+   turn appears under **Active now**; an unopened finish under **Recently done**.
+3. Pin a conversation from its hover button or **…** menu — it moves into
+   **Pinned** above **Workspaces**, grouped by workspace. Click the pin icon to
+   unpin it again.
+4. Click the bell to turn pinned notifications on or off, and the speaker to add a
+   two-note chime. The first click also asks for the OS permission and shows a
+   test notice.
+
+## 中文说明
+
+**为 DeepSeek Harness 侧边栏增加工作区状态标记、汇总区与置顶会话。**
+工作区行显示彩色状态：等待你处理（琥珀点）、正在运行（蓝色圆环）、刚刚完成（绿点），
+展开或收起分组都能看到。侧边栏顶部把「等待你处理」「当前活动」「最近完成」的
+会话各列一次，不需要展开任何分组；置顶会话集中在按工作区分组的置顶区，
+通知开启时只对置顶会话提醒。
+
+安装：`dsh plugin --profile web add dsh-workspace-status`，然后重启 Harness
+（或刷新 Web 界面）。通知开关与折叠状态保存在浏览器本地，默认通知开、提示音关；
+通知是客户端行为，不做邮件 / IM / Web Push 外部推送。
+
+完整说明、验证步骤与限制见 [README.zh-CN.md](./README.zh-CN.md)。
+
+## How it works
+
+- **Host half** — `index.js` is an empty Cordis plugin: `apply()` does nothing,
+  `inject` is empty and no service is registered. The row exists because a
+  profile bundle needs a host side; the feature is client-only.
+- **Mount** — the client registers at `sidebar.footer.action` (order 950) and
+  injects `slots`. It publishes a stylesheet, the hidden activity description and
+  a portal anchor, and adds no control at the foot. It also registers the quiet
+  **Star the suite** link in Settings → General.
+- **Data** — the marks read the feeds the browser already uses: `useWorkspaces`
+  (`items`, `archivedSessionIds`, `pinnedSessionIds`), `useSessions` (`byId`) and
+  `useSessionStatus` (`running`, `pendingInteraction`, `completionUnread`).
+- **Marks** — activity is aggregated per workspace with the shipped precedence;
+  a running subagent counts as its parent's activity, archived sessions are
+  skipped and sessions outside any workspace land in the ungrouped bucket. The
+  mark is a CSS rule targeting `[data-row-key="workspace:<id>"]::after`.
+- **Rails and Pinned** — one React portal renders **Waiting for you**, **Active
+  now**, **Recently done** and **Pinned**, in that order, before the sidebar's
+  `_regionArea`, between the panel rows and the **Workspaces** header. It claims
+  the spacer grid row on the 0.2.2 layout and a MutationObserver restores it after
+  shell re-renders. Relative labels tick every 30 seconds while a rail is open.
+- **Pinned rows** — shown rows are hidden from the regular tree with generated
+  `[data-row-key="session:<id>"]{display:none!important}` rules; search-result
+  rows carry no `data-row-key`, so they stay visible. Unpin calls
+  `ctx.workspaces.unpinSession(id)`, opening calls
+  `ctx.uiWorkspace.openSession(id)`, and the pin set comes from the snapshot.
+- **Fork markers** — one generated rule for the indent and glyph, plus a `title`
+  attribute written and cleared on the shipped row. No row is reordered.
+- **Preferences and delivery** — collapse memories and notification preferences
+  live in browser `localStorage`; no plugin settings are written. Delivery uses
+  the renderer's `Notification` API and Web Audio for the chime.
+- **Fallback and removal** — if the sidebar region never appears, the rails render
+  inline in the footer with one console warning. Unmounting removes the mount,
+  stylesheet, container and settings row; no profile or session data changes.
+
+### Internal dependencies
+
+Two details belong to `@deepseek-ai/dsh-client-ui-workspace` / `ui-sidebar`
+rather than a public slot contract:
+
+- `data-row-key="workspace:<id>"` / `session:<id>` for row targeting;
+- the `…_regionArea` class token for the portal insertion point.
+
+A future Harness release could rename either; the failure modes are deliberately
+**"no mark / no section"**, not "broken sidebar". The plugin never replaces the
+browser, and its DOM writes are limited to one inserted container, the hide rules
+and the fork tooltip attribute. `react-dom` is a shared client platform module,
+used only for the portal.
+
+## Configuration
+
+No `config:` keys are read. Installing adds the bundle row, whose patch row is
+just an id and a name:
+
+```yaml
+- id: workspace-status
+  name: dsh-workspace-status
+```
+
+Preferences live in the UI and in browser storage:
+
+| Preference | Stored under | Default |
+|---|---|---|
+| Pinned notifications, chime | `dsh-workspace-status/notifications/v1` | on, chime off |
+| Pinned section and groups | `dsh-workspace-status/pinned-view/v1` | expanded |
+| Waiting for you / Active now / Recently done | `dsh-workspace-status/{pending,active,recent}-view/v1` | expanded |
+
+Clearing the site's storage resets every preference and collapse memory. Nothing
+is synced between browsers.
+
+## Privacy and limits
+
+- The plugin is client-side: no host service, no settings file, no model-visible
+  tools and no prompt changes.
+- It reads conversation titles, timestamps and status flags from feeds the
+  sidebar already renders. It does not read message content and makes no network
+  request of its own.
+- Notification bodies (title, reason, workspace) are rendered by the OS for a
+  desktop notification and by the app for an in-app notice.
+- Notifications are local: no email, IM or web push, no history replay, and they
+  fire only while the app runs and only for pinned conversations. With
+  notifications off there are no desktop or in-app notices; the bell and speaker
+  exist only while something is pinned.
+- The finished mark is a one-hour notice, not a permanent unread flag. A dot that
+  outlives its news would be worse than no dot.
+- Preferences and collapse state are per browser profile and can be lost when
+  site data is cleared or storage is unavailable; the in-memory state still
+  works for the session.
+- The plugin depends on two internal selectors, so a future rename degrades to
+  missing marks or a footer fallback, not a broken sidebar.
+- A workspace whose sessions are all pinned can look empty under **Workspaces**;
+  its rows are in **Pinned**, and its header stays so *New session* is reachable.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| No marks, no rails, no Pinned section | The client bundle probably did not load. Check the browser console for a failed `dsh-workspace-status` bundle, restart the Host and reload. Nothing else in the sidebar changes. |
+| The rails and Pinned section appear inside the sidebar footer | The console warning `sidebar region not found; the sidebar rail falls back to the footer slot` means the shell layout moved. The feature still works inline; report the Harness version. |
+| The bell tooltip says notifications are blocked | The OS or browser denied permission. Allow notifications for the app, then click the bell again; in-app notices keep working. |
+| No desktop notification while the window is focused | By design: a focused window gets the in-app notice instead. Desktop notifications are raised only in the background with permission granted. |
+| A conversation finished but nothing notified | Only pinned conversations notify, and only on transitions after mount. Pin it first; the conversation you are viewing is skipped while focused. |
+| A green dot seems stuck | It lapses one hour after the session's last update, or its observed stop; opening the conversation clears the unread state sooner. |
+
+## Verify
+
+Workspace marks:
+
+1. Start a session in a workspace and collapse that group — a blue ring appears
+   at the end of the folder row.
+2. Trigger an approval (or a plan review / question) in another workspace — that
+   folder row shows an amber dot even while expanded.
+3. Let a session finish without opening it — a green dot appears and lapses an
+   hour later. Expanding the group leaves the mark on the folder row.
+
+Rails:
+
+1. Run a turn and collapse its group — the conversation appears under **Active
+   now** with the running ring and its workspace.
+2. Trigger an approval, plan review or question in another workspace — the
+   conversation appears under **Waiting for you**, oldest first.
+3. Let a turn finish unopened — it moves to **Recently done**; opening it removes
+   the row. Collapse each rail and reload: each state is remembered.
+
+Pinned section:
+
+1. Pin any conversation — the Pinned section appears above **Workspaces** without
+   a restart, grouped under that workspace, with a filled pin icon on the row.
+   Click a pinned row to open it; click the pin icon to unpin it.
+2. Pin a conversation from a second workspace — a second group header appears
+   with its own count. Collapse the header or a group and reload: the state
+   persists.
+3. Restart the Harness — the same pins are listed again from the registry.
+
+Pinned notifications:
+
+1. Click the bell. On first use it requests permission and shows a test notice;
+   the bell is highlighted while enabled.
+2. Pin a running conversation, then let it finish unopened — an in-app notice
+   appears; with the window in the background a desktop notification is raised
+   too. Clicking either opens the conversation.
+3. Trigger an approval, plan review or question in a pinned conversation — the
+   notice names the reason and workspace and dismisses with **×** or after eight
+   seconds. Reload: the bell, speaker and preferences persist.
+
+## Development
+
+```sh
+npm test
+```
+
+The suite loads the classic-script client envelope in a sandbox, drives the slot
+component with fake standard hooks, and asserts the emitted stylesheet and hidden
+description across waiting/running/finished, subagent, archived, ungrouped,
+expiry, pinned grouping, hide rules, pin precedence and selector escaping. It also
+covers the three rails, fork markers, notification transitions, the footer
+fallback and the settings link. A manifest test checks the bundle patch, export
+map, locale parity and the loader envelope.
+
+There is no build step: `index.js` and `client.js` are the published artifacts.
+
+## Uninstall
+
+Remove the bundle and restart the Host:
+
+```sh
+dsh plugin --profile <profile> remove dsh-workspace-status
+```
+
+The mount, stylesheet and inserted section go with it. Pins remain the shipped
+registry state and can be unpinned through the normal pin action; browser
+preferences and collapse state stay in local storage until you clear them.
+
+## Changelog
+
+See [CHANGELOG.md](https://github.com/Stijnus/dsh-workspace-status/blob/main/CHANGELOG.md).
+
+## Contributing
+
+Issues and pull requests are welcome. For bug reports, include your Harness
+version, plugin version, whether the rails fell back to the footer, and steps to
+reproduce; omit conversation content.
+
+## License
+
+MIT
