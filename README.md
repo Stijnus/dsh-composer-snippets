@@ -18,10 +18,14 @@ in the plugin is the one you start from Ideas.
 **Current release: [latest on npm](https://www.npmjs.com/package/dsh-composer-snippets)** · [Install](#install) · [Usage](#usage) · [中文说明](#中文说明)
 
 - **Two insertion paths** — browse by typing `/`, or fire a short trigger with **Space** when the name is already in your fingers. Both insert the same file body at the caret, editable and unsent.
-- **A manager in the sidebar** — search the library, edit frontmatter and body side by side, duplicate a read-only example into your folder, delete with confirmation, and save with **⌘S** / **Ctrl+S**.
+- **A manager in the sidebar** — search the library, edit frontmatter and body side by
+  side, duplicate a read-only example into your folder, delete with confirmation, and
+  save with **⌘S** / **Ctrl+S**.
 - **Plain Markdown you own** — one file per snippet in `~/.dsh/snippets`, with optional frontmatter and four placeholders. No database, account, or sync service.
 - **Team prompts without a server** — point `directories` at a repo's `.dsh/snippets` folder and everyone in that project gets the same triggers. Project snippets stay read-only in the app.
-- **Ideas from your last day** — one model request over recent prompts proposes recurring snippets, new prompt patterns, and merged replacements for overlapping snippets. Nothing is saved until you choose it.
+- **Ideas from your last day** — one model request over recent prompts proposes
+  recurring snippets, new prompt patterns, and merged replacements for overlapping
+  snippets. Nothing is saved until you choose it.
 
 ## Demo
 
@@ -144,11 +148,18 @@ links, and duplicate triggers or aliases.
 
 ## 中文说明
 
-**DeepSeek Harness 桌面端 / Web 的快捷片段库。** 每个片段都是 `~/.dsh/snippets` 里的 Markdown 文件，文件名即 `/` 触发词；输入 `/` 从 **Snippets** 分组选择，或输入 `/standup` 后按 **空格** 插入正文，可继续编辑，不会直接发送。
+**DeepSeek Harness 桌面端 / Web 的快捷片段库。** 每个片段都是 `~/.dsh/snippets` 里的
+Markdown 文件，文件名即 `/` 触发词；输入 `/` 从 **Snippets** 分组选择，或输入
+`/standup` 后按 **空格** 插入正文，可继续编辑，不会直接发送。
 
-左侧栏的 **快捷片段** 可以搜索、新建、编辑、复制和删除；**灵感** 页读取最近 24 小时的提示词，生成片段草稿，只有你选择保存时才会写入文件。插入在本地完成，插件里唯一一次模型调用由你在灵感页发起。
+左侧栏的 **快捷片段** 可以搜索、新建、编辑、复制和删除；**灵感** 页读取最近 24 小时的
+提示词，生成片段草稿，只有你选择保存时才会写入文件。插入在本地完成，插件里唯一一次
+模型调用由你在灵感页发起。
 
-安装：**Plugins → Add plugin → `dsh-composer-snippets`**，或运行 `dsh plugin --profile web add dsh-composer-snippets`，然后重启 Harness 或刷新页面。仅支持 Web 与桌面版输入框，暂无 CLI 或 SDK 入口。完整说明、格式与限制见 [中文 README](./docs/README.zh-CN.md)。
+安装：**Plugins → Add plugin → `dsh-composer-snippets`**，或运行
+`dsh plugin --profile web add dsh-composer-snippets`，然后重启 Harness 或刷新页面。
+仅支持 Web 与桌面版输入框，暂无 CLI 或 SDK 入口。完整说明、格式与限制见
+[中文 README](./docs/README.zh-CN.md)。
 
 ## Examples
 
@@ -236,23 +247,37 @@ Open **Snippets → Ideas** and press **Find snippets**.
 
 <sub>The **Ideas** tab: one explicit model call over the last day of prompts. Every result is a draft you choose to save.</sub>
 
-- **What it reads.** Prompts from the last 24 hours across all workspaces, newest sessions first. Exact repeats are grouped and counted. Subagent sessions, fork-inherited prompts, `/commands`, and harness-injected text are left out, so a fork cannot double-count its parent's prompts.
-- **What it sends.** The recent prompt text plus the trigger, title, description, and a short body excerpt of the snippets you already have, so it does not propose what you own. Only when you press the button.
-- **What you get.** Recurring prompts grouped into one reusable snippet with a use count and an exact excerpt; prompt patterns tagged with a lens such as `prediction`, `memory`, `list`, `plan`, `review`, or `debug`; and one combined replacement when two saved snippets overlap. A draft that subsumes existing snippets lists them under **Combines**; the old files are never deleted for you.
-- **Every result is a draft.** **Save** writes the generated Markdown immediately; **Review & edit** opens it in the Library editor first. Existing triggers and aliases are never overwritten; a colliding suggestion is dropped.
-- **One call, cached, bounded.** One model request per analysis, reused for 10 minutes for the same sessions, window, library, and model; **Analyze again** forces a fresh request. At most 40 recent sessions, 150 prompts, and 20 seconds of history scanning are read, and prompts are clipped before they reach the model. Every limit is configurable.
+- **What it reads.** Prompts from the last 24 hours across all workspaces, newest
+  sessions first. Exact repeats are grouped and counted. Subagent sessions,
+  fork-inherited prompts, `/commands`, and harness-injected text are left out, so a
+  fork cannot double-count its parent's prompts.
+- **What it sends.** The recent prompt text plus the trigger, title, description, and a
+  short body excerpt of the snippets you already have, so it does not propose what you
+  own. Only when you press the button.
+- **What you get.** Recurring prompts grouped into one snippet with a use count and an
+  exact excerpt; patterns tagged with a lens such as `prediction`, `memory`, `list`,
+  `plan`, `review`, or `debug`; and one combined replacement when two saved snippets
+  overlap. A draft that subsumes others lists them under **Combines**; the old files are
+  never deleted for you.
+- **Every result is a draft.** **Save** writes the generated Markdown immediately;
+  **Review & edit** opens it in the Library editor first. Existing triggers and aliases
+  are never overwritten; a colliding suggestion is dropped.
+- **One call, cached, bounded.** One model request per analysis, reused for 10 minutes
+  for the same sessions, window, library, and model; **Analyze again** forces a fresh
+  request. Prompts are clipped before they reach the model, and every limit is
+  configurable.
 
 ![Ideas results from a sanitized demo library: two recurring-prompt drafts and three prompt patterns](https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/docs/ideas-results.jpg?v=0.3.0)
 
-<sub>An example run from a sanitized demo library: two **Prompts you keep writing** drafts and three **Patterns to try next** cards. Every card carries the full body, trigger, and Save / Review & edit controls.</sub>
+<sub>An example run from a sanitized demo library: two **Prompts you keep writing**
+drafts and three **Patterns to try next** cards. Each card shows its trigger, title,
+description, and a clipped body, with **Save** and **Review & edit**.</sub>
 
 Ideas runs on the app's default agent model unless you pin a route under
 `suggest` in [Configuration](#configuration). Prompt text is sent only when you
-press the button; the result is not written to a Session log or to disk, and the
-call is not counted in the session token meter, though provider charges still
-apply. The tab needs a build that exposes `ctx.llm` and `ctx.sessionQuery`;
-without them it explains that suggestions are unavailable while the Library
-keeps working.
+press the button. The tab needs a build that exposes `ctx.llm` and
+`ctx.sessionQuery`; without them it explains that suggestions are unavailable
+while the Library keeps working.
 
 ## Snippet format
 
@@ -303,9 +328,17 @@ Unknown `{{...}}` tokens are left untouched.
 <details>
 <summary>Parser subset, file limits, and collision rules</summary>
 
-- The parser reads a small YAML subset: `key: value` pairs, inline arrays (`[a, b]`), block lists (`- a`), quoted or unquoted scalars, booleans, and `# comments`. Nested mappings and multi-line folded values are not supported; quote a value containing `#`, as in `title: "Fix bug #42"`. An empty frontmatter block is allowed.
-- One snippet per file. Its id is the relative path (extension included, so `NOTES.MD` and `NOTES.md` stay distinct) prefixed with the directory index, so identical relative paths in two roots never collide.
-- Maximum 64 KiB per file, 500 snippets, and four nested directory levels. Only `.md` files are read; dot-files and dot-folders are skipped. Empty bodies, unusable triggers, and over-limit files are skipped with a warning (the first few appear in `/snippets`).
+- The parser reads a small YAML subset: `key: value` pairs, inline arrays (`[a, b]`),
+  block lists (`- a`), quoted or unquoted scalars, booleans, and `#` comments that begin
+  a line or follow whitespace. Nested mappings and multi-line folded values are not
+  supported; quote a value containing `#`, as in `title: "Fix bug #42"`. An empty
+  frontmatter block is allowed.
+- One snippet per file. Its id is the relative path (extension included, so `NOTES.MD`
+  and `NOTES.md` stay distinct) prefixed with the directory index, so identical relative
+  paths in two roots never collide.
+- Maximum 64 KiB per file, 500 snippets, and four nested directory levels. Only `.md`
+  files are read; dot-files and dot-folders are skipped. Empty bodies, unusable triggers,
+  and over-limit files are skipped with a warning (the first few appear in `/snippets`).
 - A duplicate trigger or alias is skipped. The earlier directory, then the earlier file in sort order, keeps it.
 - Saving rewrites the plugin's frontmatter fields. Unknown keys and their indented values are preserved, but comments elsewhere in a saved block are dropped.
 
@@ -334,13 +367,27 @@ stay read-only in the app; **Duplicate** before editing.
 
 ## How it works
 
-- **Host half.** `index.js` registers four owner-only routes on the Harness web server through `ctx.connection.admit()`:
-  - `GET /snippets/catalog` returns the snippets, scanned directories, warnings, write directory, and the Ideas window in hours.
-  - `POST /snippets/save` and `POST /snippets/delete` write only under `writeDirectory`, using a per-request temporary file, a rename, and owner-only permissions. They refuse `..` paths, symbolic links, oversized files, and duplicate triggers or aliases.
-  - `POST /snippets/suggest` reads the candidate sessions through `ctx.sessionQuery`, strips injected blocks and `/commands`, skips subagent sessions and a fork's inherited prefix, clips prompts, and makes one `ctx.llm` call.
-- **Scanning.** Directories are read in precedence order. Frontmatter is parsed with the small YAML subset above, and each snippet id is its directory index plus relative path, so equal relative paths in two roots stay distinct.
-- **Suggestions.** The model is asked for recurring snippets, new patterns, and at most a few consolidated replacements. Drafts that collide with an existing trigger or alias are dropped. A bounded in-memory cache (8 analyses, 10 minutes) reuses a finished result for the same sessions, window, library, and route.
-- **Client half.** `client.js` registers a `/` input-trigger source named **Snippets**, filters and ranks rows by `order` then match quality, and returns the body as text when you pick a row or press **Space** on an exact token. Enter on a closed menu refuses with an insertion hint, and placeholders expand from the browser's clock at insertion.
+- **Host half.** `index.js` registers four owner-only routes on the Harness web server
+  through `ctx.connection.admit()`:
+  - `GET /snippets/catalog` returns the snippets, scanned directories, warnings, write
+    directory, and the Ideas window in hours.
+  - `POST /snippets/save` and `POST /snippets/delete` write only under
+    `writeDirectory`, using a per-request temporary file, a rename, and owner-only
+    permissions. They refuse `..` paths, symbolic links, oversized files, and duplicate
+    triggers or aliases.
+  - `POST /snippets/suggest` reads the candidate sessions through `ctx.sessionQuery`,
+    strips injected blocks and `/commands`, skips subagent sessions and a fork's
+    inherited prefix, clips prompts, and makes one `ctx.llm` call.
+- **Scanning.** Directories are read in precedence order. Frontmatter is parsed with the
+  small YAML subset above.
+- **Suggestions.** The model is asked for recurring snippets, new patterns, and at most a
+  few consolidated replacements. Drafts that collide with an existing trigger or alias
+  are dropped. A bounded in-memory cache (8 analyses, 10 minutes) reuses a finished
+  result for the same sessions, window, library, and route.
+- **Client half.** `client.js` registers a `/` input-trigger source named **Snippets**,
+  filters and ranks rows by `order` then match quality, and returns the body as text when
+  you pick a row or press **Space** on an exact token. Enter on a closed menu refuses with
+  an insertion hint, and placeholders expand from the browser's clock at insertion.
 - **Panel.** A sidebar page with the Library and Ideas tabs. It caches the catalog for about 1.5 seconds, and a failed read keeps the last good copy and logs one console warning.
 - Insertion and the manager never write to the Session log. Only an Ideas press calls a model.
 
@@ -397,7 +444,9 @@ All keys are optional. Add them under the plugin's `config` in
 ## Privacy and limits
 
 - Insertion, listing, editing, and saving are local and never call a model.
-- Pressing **Find snippets** sends the recent prompt text and the trigger, title, description, and body excerpt of your existing snippets to the configured model route. Nothing else leaves the machine.
+- Pressing **Find snippets** sends the recent prompt text and the trigger, title,
+  description, and body excerpt of your existing snippets to the configured model
+  route. Nothing else leaves the machine.
 - The Ideas result is not written to a Session log or to disk, and the call is not counted in the session token meter. Provider charges for that call still apply.
 
 ### Limits
