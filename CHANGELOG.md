@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - README: replace the slideshow GIF with a 35-second motion demo
   (`docs/demo.mp4`) and an 8-second trailer (`docs/demo-hero.gif`), rendered
   from the deterministic 1920×1080 stage in `docs/demo-stage/`.
+- README: remove the retired `docs/demo.gif`. The already-published 0.3.2 npm
+  README still embeds it, so that page shows a broken demo image until the next
+  release; README and README.zh-CN carry a note.
 
 ## 0.3.2 — 2026-12-13
 

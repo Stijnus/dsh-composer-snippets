@@ -41,6 +41,11 @@ Covers the library and its search, `/` insertion, the `/standup` + Space
 trigger, editing and saving a file, a read-only project snippet, and Ideas from
 the last 24 hours.</sub>
 
+> **0.3.2 note:** that version's npm README still embeds the retired
+> `docs/demo.gif`, which this repo no longer ships, so the 0.3.2 npm page shows
+> a broken demo image until the next publish. This trailer and the full MP4
+> replace it.
+
 [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Changelog](CHANGELOG.md)
 
 ## Quick start
