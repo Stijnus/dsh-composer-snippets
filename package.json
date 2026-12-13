@@ -1,6 +1,6 @@
 {
   "name": "dsh-composer-snippets",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Reusable prompt, command, and example snippets for the DeepSeek Harness composer, with AI ideas built from your recent prompts",
   "type": "module",
   "license": "MIT",
