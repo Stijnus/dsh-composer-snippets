@@ -14,6 +14,14 @@ The workflow authenticates with npm **trusted publishing** (OIDC), so no
 
 ## Release status
 
+`0.3.1` was published from the `v0.3.1` tag (workflow run `49097837126`);
+registry shasum `ec033284d8da9b5a5180c4ef5eea2a7202061866`, and npm reports a
+SLSA provenance attestation naming `release.yml`. It injects
+`connection.authentication` so `ctx.connection.admit()` resolves the credential
+verifier on DSH 0.3.0-rc.1, and requires Harness `>=0.3.0-rc.1 <0.4.0-0`; 0.2.x
+is no longer supported. GitHub Release:
+`https://github.com/Stijnus/dsh-composer-snippets/releases/tag/v0.3.1`.
+
 `0.3.0` was published from the `v0.3.0` tag (workflow run `48976563211`);
 registry shasum `16a17e56c4e580b43ea97e84fcb89a8e106b62f5`, and npm reports a
 SLSA provenance attestation naming `release.yml`. The GitHub Release carries
