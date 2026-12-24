@@ -4,6 +4,17 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.4 — 2026-12-24
+
+### Fixed
+
+- Keep the `Snippets` page responsive when its main pane narrows beside the
+  Harness sidebar. Cards, fields, footer actions, and Ideas content now shrink
+  or stack instead of overflowing horizontally.
+- Honor the collapsed-sidebar window-control clearance, reveal the stacked
+  editor after selecting or creating a snippet, and keep save and validation
+  feedback visible beside the editor actions.
+
 ## 0.3.3 — 2026-12-13
 
 Documentation release. No runtime change.
