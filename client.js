@@ -1076,6 +1076,9 @@ window.__ModuleLoader__.load({
       const [savingKey, setSavingKey] = useState(null)
       const [savedTriggers, setSavedTriggers] = useState([])
       const triggerRef = useRef(null)
+      const editorRef = useRef(null)
+      const statusRef = useRef(null)
+      const revealEditor = useRef(false)
       const safeConfirmRef = useRef(null)
       const deleteButtonRef = useRef(null)
       const focusTrigger = useRef(false)
@@ -1100,6 +1103,37 @@ window.__ModuleLoader__.load({
         const node = triggerRef.current
         if (node !== null && typeof node.focus === 'function') node.focus()
       })
+
+      // Save and validation feedback belongs to the editor footer. If that
+      // status grows past the bottom edge in the stacked layout, keep it
+      // visible instead of leaving the user without feedback after an action.
+      useEffect(() => {
+        if (status === null || revealEditor.current === true) return
+        const editor = editorRef.current
+        const line = statusRef.current
+        if (editor === null || line === null) return
+        if (typeof window.getComputedStyle !== 'function') return
+        if (window.getComputedStyle(editor).position !== 'static') return
+        if (typeof line.scrollIntoView === 'function') {
+          line.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        }
+      }, [status])
+
+      // In the stacked layout the editor sits after the whole list. Reveal it
+      // after choosing, creating, duplicating, or prompting to discard a draft
+      // so the click has a visible result. The sticky two-pane editor is
+      // already on screen, so it stays put.
+      useEffect(() => {
+        if (revealEditor.current !== true) return
+        revealEditor.current = false
+        const editor = editorRef.current
+        if (editor === null) return
+        if (typeof window.getComputedStyle !== 'function') return
+        if (window.getComputedStyle(editor).position !== 'static') return
+        if (typeof editor.scrollIntoView === 'function') {
+          editor.scrollIntoView({ block: 'start', inline: 'nearest' })
+        }
+      }, [draft, tab, confirmDiscard])
 
       // Keep the draft and tab for the next mount, and warn before closing the tab.
       useEffect(() => {
@@ -1139,6 +1173,7 @@ window.__ModuleLoader__.load({
 
       /** Replace the draft and its baseline in one step. */
       function open(next) {
+        revealEditor.current = true
         setSelectedId(next === null ? null : next.id ?? null)
         setDraft(next)
         setBaseline(next)
@@ -1152,6 +1187,7 @@ window.__ModuleLoader__.load({
         if (busy) return
         if (dirty) {
           // The confirmation lives in the editor, so show that tab first.
+          revealEditor.current = true
           setTab('library')
           setConfirmDiscard({ action: 'new' })
           return
@@ -1164,6 +1200,7 @@ window.__ModuleLoader__.load({
       function choose(snippet) {
         if (busy) return
         if (draft !== null && dirty) {
+          revealEditor.current = true
           setConfirmDiscard({ action: 'select', id: snippet.id })
           return
         }
@@ -1262,6 +1299,7 @@ window.__ModuleLoader__.load({
         if (busy) return
         if (draft !== null && dirty) {
           // The discard prompt is part of the library editor.
+          revealEditor.current = true
           setTab('library')
           setConfirmDiscard({ action: 'idea', item })
           return
@@ -1612,6 +1650,13 @@ window.__ModuleLoader__.load({
           ),
         )
 
+      const statusLine = status === null
+        ? null
+        : h('p', {
+          ref: statusRef,
+          className: `dsh-snip-status${status.kind === 'error' ? ' dsh-snip-status--error' : ''}`,
+        }, status.text)
+
       const editor = draft === null
         ? h(
           'div',
@@ -1628,7 +1673,7 @@ window.__ModuleLoader__.load({
         )
         : h(
           'div',
-          { className: 'dsh-snip-editor' },
+          { className: 'dsh-snip-editor', ref: editorRef },
           confirmDiscard === null
             ? null
             : h(
@@ -1744,6 +1789,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'dsh-snip-foot' },
+          statusLine,
           h(
             'div',
             { className: 'dsh-snip-foot-info' },
@@ -1854,11 +1900,7 @@ window.__ModuleLoader__.load({
               ),
             )
             : null,
-          status === null
-            ? null
-            : h('p', {
-              className: `dsh-snip-status${status.kind === 'error' ? ' dsh-snip-status--error' : ''}`,
-            }, status.text),
+          tab === 'library' && draft !== null ? null : statusLine,
           tab === 'library'
             ? h(
               'div',
@@ -1922,18 +1964,29 @@ window.__ModuleLoader__.load({
   display: flex; flex: 1 1 auto; flex-direction: column;
   width: 100%; height: 100%; min-height: 0;
   margin: 0; padding: 0;
+  container-type: inline-size; container-name: dsh-snip;
   overflow-x: hidden; overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--snip-canvas);
   color: var(--dsw-alias-label-primary);
   font-size: 13px; line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .dsh-snip-page *, .dsh-snip-page *::before, .dsh-snip-page *::after { box-sizing: border-box; }
 .dsh-snip-page :is(button, input, textarea) { font-family: inherit; }
 .dsh-snip-inner {
+  --snip-pad-top: 22px; --snip-pad-inline: 26px; --snip-pad-bottom: 26px;
   display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px;
-  width: 100%; max-width: 1480px; margin: 0 auto;
-  padding: 22px 26px 26px;
+  width: 100%; max-width: 1480px; min-width: 0; margin: 0 auto;
+  /* When the host collapses its sidebar, the window controls and the reopen
+     seat occupy the page's top-left corner. Keep the header out of that band;
+     min() makes the host's leading clearance count only when it is published,
+     so the normal, sidebar-open inset is unchanged. */
+  padding:
+    max(var(--snip-pad-top), min(var(--dsh-frame-leading-clearance, 0px), calc(var(--dsh-frame-top-clearance, 0px) + 16px)))
+    var(--snip-pad-inline)
+    var(--snip-pad-bottom)
+    max(var(--snip-pad-inline), var(--dsh-frame-leading-clearance, 0px));
 }
 .dsh-snip-sr {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
@@ -1941,22 +1994,25 @@ window.__ModuleLoader__.load({
 }
 
 /* Header */
-.dsh-snip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
-.dsh-snip-head-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.dsh-snip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; min-width: 0; }
+.dsh-snip-head-main { display: flex; flex: 1 1 240px; align-items: center; gap: 12px; max-width: 100%; min-width: 0; }
 .dsh-snip-head-icon {
   display: grid; place-items: center; flex: none;
   width: 42px; height: 42px; border-radius: var(--dsw-radius-md);
   background: var(--snip-accent); color: var(--snip-on-accent);
   box-shadow: 0 8px 18px color-mix(in srgb, var(--snip-accent) 24%, transparent);
 }
-.dsh-snip-head-text { min-width: 0; }
+.dsh-snip-head-text { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 .dsh-snip-eyebrow {
   display: block; margin-bottom: 4px;
   color: var(--snip-accent); font-size: 9.6px; font-weight: 650; letter-spacing: 0.17em;
 }
 .dsh-snip-title { margin: 0; font-size: 25px; font-weight: 660; line-height: 1.12; letter-spacing: -0.03em; }
 .dsh-snip-sub { margin: 3px 0 0; color: var(--snip-ink-2); font-size: 12.4px; overflow-wrap: anywhere; }
-.dsh-snip-head-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.dsh-snip-head-actions {
+  display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+  gap: 8px; max-width: 100%; min-width: 0; margin-left: auto;
+}
 .dsh-snip-tabs {
   display: inline-flex; align-self: flex-start; gap: 3px;
   max-width: 100%; padding: 4px;
@@ -1965,7 +2021,7 @@ window.__ModuleLoader__.load({
   background: var(--snip-inset);
 }
 .dsh-snip-tab {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; flex: none; align-items: center; gap: 6px;
   height: 30px; padding: 0 15px;
   border: 0; border-radius: 999px;
   background: transparent; color: var(--snip-ink-2);
@@ -1982,6 +2038,7 @@ window.__ModuleLoader__.load({
 /* Buttons */
 .dsh-snip-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  max-width: 100%; min-width: 0;
   height: 36px; padding: 0 14px;
   border: 1px solid var(--snip-line); border-radius: 999px;
   background: var(--snip-card);
@@ -2037,6 +2094,7 @@ window.__ModuleLoader__.load({
 .dsh-snip-warnings ul { margin: 6px 0 0; padding-left: 18px; }
 .dsh-snip-banner {
   display: flex; flex-direction: column; gap: 3px;
+  min-width: 0; max-width: 100%;
   padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, transparent);
   border-radius: var(--dsw-radius-md);
   background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, var(--snip-card));
@@ -2047,21 +2105,23 @@ window.__ModuleLoader__.load({
 .dsh-snip-banner .dsh-snip-btn { align-self: flex-start; margin-top: 6px; }
 .dsh-snip-confirm {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  min-width: 0; max-width: 100%;
   padding: 10px 12px; border: 1px solid var(--snip-line-strong); border-radius: var(--dsw-radius-md);
   background: var(--snip-inset);
 }
-.dsh-snip-confirm p { margin: 0; font-size: 12.5px; }
-.dsh-snip-confirm-actions { display: flex; gap: 6px; margin-left: auto; }
-.dsh-snip-confirm-text { font-size: 12px; color: var(--snip-ink-2); }
+.dsh-snip-confirm p { flex: 1 1 200px; min-width: 0; margin: 0; font-size: 12.5px; }
+.dsh-snip-confirm-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.dsh-snip-confirm-text { flex: 1 1 140px; min-width: 0; font-size: 12px; color: var(--snip-ink-2); }
 
 /* Body: cards + inspector */
 .dsh-snip-library { display: flex; flex: 1 1 auto; flex-direction: column; gap: 16px; min-width: 0; }
 .dsh-snip-body {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(430px, 500px);
-  gap: 18px; align-items: start;
+  gap: 18px; align-items: start; min-width: 0; max-width: 100%;
 }
+.dsh-snip-body > * { min-width: 0; max-width: 100%; }
 .dsh-snip-list { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.dsh-snip-search { flex: none; }
+.dsh-snip-search { flex: none; min-width: 0; max-width: 100%; }
 .dsh-snip-search .dsh-snip-input {
   height: 40px; padding: 0 16px;
   border: 1px solid var(--snip-line); border-radius: 999px;
@@ -2070,11 +2130,12 @@ window.__ModuleLoader__.load({
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 22px rgba(0, 0, 0, 0.045);
 }
 .dsh-snip-search .dsh-snip-input:focus { box-shadow: 0 0 0 3px var(--snip-accent-tint), 0 8px 22px rgba(0, 0, 0, 0.045); }
-.dsh-snip-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.dsh-snip-cards > div { display: flex; }
+.dsh-snip-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; max-width: 100%; }
+.dsh-snip-cards > div { display: flex; min-width: 0; max-width: 100%; }
 .dsh-snip-card {
   flex: 1 1 auto;
   display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+  width: 100%; max-width: 100%; min-width: 0; overflow: hidden;
   padding: 14px 15px 13px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
   border-radius: var(--dsw-radius-lg);
@@ -2093,9 +2154,9 @@ window.__ModuleLoader__.load({
   background: linear-gradient(180deg, var(--snip-card) 40%, var(--snip-accent-tint));
   box-shadow: 0 2px 6px color-mix(in srgb, var(--snip-accent) 14%, transparent), 0 18px 34px color-mix(in srgb, var(--snip-accent) 12%, transparent);
 }
-.dsh-snip-card-top { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+.dsh-snip-card-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: 100%; min-width: 0; }
 .dsh-snip-trigger {
-  overflow: hidden; max-width: 100%;
+  flex: 0 1 auto; overflow: hidden; min-width: 0; max-width: 100%;
   padding: 3px 9px; border-radius: 999px;
   background: var(--snip-accent-tint);
   color: var(--snip-accent); font-size: 10.8px; font-weight: 650; letter-spacing: 0.01em;
@@ -2113,21 +2174,22 @@ window.__ModuleLoader__.load({
   font-size: 8.8px; font-weight: 650; letter-spacing: 0.12em;
 }
 .dsh-snip-card-title {
-  overflow: hidden; width: 100%;
+  overflow: hidden; width: 100%; max-width: 100%; min-width: 0;
   color: var(--dsw-alias-label-primary);
   font-size: 13.4px; font-weight: 600; letter-spacing: -0.006em;
   text-overflow: ellipsis; white-space: nowrap;
 }
 .dsh-snip-card-desc {
-  display: -webkit-box; overflow: hidden; width: 100%;
+  display: -webkit-box; overflow: hidden; width: 100%; max-width: 100%; min-width: 0;
   color: var(--snip-ink-2); font-size: 11.6px; line-height: 1.45;
   -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
-.dsh-snip-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.dsh-snip-tags { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; min-width: 0; margin-top: 2px; }
 .dsh-snip-tag {
-  padding: 2px 7px; border-radius: 999px;
+  overflow: hidden; max-width: 100%; padding: 2px 7px; border-radius: 999px;
   background: var(--snip-inset); color: var(--snip-ink-3);
   font-size: 9.6px; font-style: normal; letter-spacing: 0.02em; white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .dsh-snip-hint { margin: 4px 2px 10px; color: var(--snip-ink-2); font-size: 12px; }
 
@@ -2135,24 +2197,25 @@ window.__ModuleLoader__.load({
 .dsh-snip-editor {
   position: sticky; top: 0;
   display: flex; flex-direction: column; gap: 13px;
+  width: 100%; max-width: 100%; min-width: 0;
   padding: 18px 20px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
   border-radius: var(--dsw-radius-xl);
   background: var(--snip-card);
   box-shadow: var(--snip-shadow);
 }
-.dsh-snip-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; }
-.dsh-snip-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.dsh-snip-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; min-width: 0; }
+.dsh-snip-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; max-width: 100%; }
 .dsh-snip-field--wide { grid-column: 1 / -1; }
 .dsh-snip-label { color: var(--snip-ink-3); font-size: 9.6px; font-weight: 650; letter-spacing: 0.11em; text-transform: uppercase; }
 .dsh-snip-field-hint {
-  overflow: hidden; margin: 0;
+  overflow: hidden; max-width: 100%; margin: 0;
   color: var(--snip-ink-3); font-size: 10.1px;
   text-overflow: ellipsis; white-space: nowrap;
 }
 .dsh-snip-field-error { margin: 0; color: var(--dsw-alias-state-error-primary); font-size: 11px; }
 .dsh-snip-input, .dsh-snip-textarea {
-  width: 100%; padding: 9px 12px;
+  width: 100%; max-width: 100%; min-width: 0; padding: 9px 12px;
   border: 1px solid transparent; border-radius: var(--dsw-radius-md);
   background: var(--snip-inset); color: var(--dsw-alias-label-primary);
   font-size: 12.6px; line-height: 1.5;
@@ -2178,20 +2241,23 @@ window.__ModuleLoader__.load({
 .dsh-snip-textarea:focus { background: var(--snip-card); }
 .dsh-snip-foot {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  min-width: 0; max-width: 100%;
   padding-top: 12px; border-top: 1px solid var(--snip-line);
 }
-.dsh-snip-foot-info { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px; color: var(--snip-ink-3); }
+.dsh-snip-foot > .dsh-snip-status { flex: 1 0 100%; }
+.dsh-snip-foot-info { display: flex; flex: 1 1 200px; align-items: center; gap: 8px; min-width: 0; max-width: 100%; font-size: 11px; color: var(--snip-ink-3); }
 .dsh-snip-dirty {
-  display: inline-flex; align-items: center; height: 20px; padding: 0 8px;
+  display: inline-flex; flex: none; align-items: center; height: 20px; padding: 0 8px;
   border-radius: 999px; background: var(--snip-accent-tint);
   color: var(--snip-accent); font-weight: 600; white-space: nowrap;
 }
-.dsh-snip-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsh-snip-foot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.dsh-snip-path { flex: 0 1 auto; overflow: hidden; min-width: 0; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-snip-foot-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; margin-left: auto; }
 /* Ideas */
 .dsh-snip-ideas { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1120px; min-width: 0; }
 .dsh-snip-idea-hero {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 22px; align-items: end;
+  min-width: 0; max-width: 100%;
   padding: 24px 26px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
   border-radius: var(--dsw-radius-xl);
@@ -2200,21 +2266,22 @@ window.__ModuleLoader__.load({
     var(--snip-card);
   box-shadow: var(--snip-shadow);
 }
+.dsh-snip-idea-hero > * { min-width: 0; max-width: 100%; }
 .dsh-snip-idea-title { margin: 4px 0 7px; font-size: 22px; font-weight: 650; line-height: 1.16; letter-spacing: -0.026em; }
 .dsh-snip-idea-copy { max-width: 640px; margin: 0; color: var(--snip-ink-2); font-size: 12.6px; line-height: 1.55; }
 .dsh-snip-idea-scope-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .dsh-snip-idea-scope {
-  display: inline-flex; align-items: center; height: 22px; padding: 0 9px;
+  display: inline-flex; align-items: center; min-height: 22px; max-width: 100%; padding: 3px 9px;
   border: 1px solid var(--snip-line); border-radius: 999px;
   background: var(--snip-card); color: var(--snip-ink-2);
-  font-size: 10.4px; font-weight: 550; white-space: nowrap;
+  font-size: 10.4px; font-weight: 550; line-height: 1.35;
 }
 .dsh-snip-idea-privacy { max-width: 620px; margin: 9px 0 0; color: var(--snip-ink-3); font-size: 10.6px; line-height: 1.5; }
-.dsh-snip-idea-hero-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
-.dsh-snip-idea-hint { max-width: 230px; color: var(--snip-ink-3); font-size: 10.2px; line-height: 1.4; text-align: right; }
+.dsh-snip-idea-hero-actions { display: flex; flex-direction: column; flex-wrap: wrap; align-items: flex-end; gap: 7px; min-width: 0; max-width: 100%; }
+.dsh-snip-idea-hint { max-width: min(230px, 100%); color: var(--snip-ink-3); font-size: 10.2px; line-height: 1.4; text-align: right; }
 .dsh-snip-idea-notices { display: flex; flex-direction: column; gap: 10px; }
 .dsh-snip-idea-loading {
-  display: flex; align-items: center; gap: 9px; margin: 0;
+  display: flex; align-items: center; gap: 9px; min-width: 0; max-width: 100%; margin: 0;
   padding: 12px 14px; border: 1px solid var(--snip-line); border-radius: var(--dsw-radius-md);
   background: var(--snip-card); color: var(--snip-ink-2); font-size: 12.2px;
 }
@@ -2226,22 +2293,24 @@ window.__ModuleLoader__.load({
 @keyframes dsh-snip-spin { to { transform: rotate(360deg); } }
 .dsh-snip-idea-error {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  min-width: 0; max-width: 100%;
   padding: 12px 14px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 34%, transparent);
   border-radius: var(--dsw-radius-md);
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, var(--snip-card));
   color: var(--dsw-alias-state-error-primary); font-size: 12px;
 }
-.dsh-snip-idea-error p { margin: 0; overflow-wrap: anywhere; }
+.dsh-snip-idea-error p { flex: 1 1 200px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .dsh-snip-idea-error .dsh-snip-btn { margin-left: auto; color: var(--dsw-alias-state-error-primary); }
 .dsh-snip-idea-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dsh-snip-idea-stat {
-  display: inline-flex; align-items: center; height: 24px; padding: 0 10px;
+  display: inline-flex; align-items: center; min-height: 24px; max-width: 100%; padding: 3px 10px;
   border-radius: 999px; background: var(--snip-inset); color: var(--snip-ink-2);
-  font-size: 10.6px; font-weight: 500; white-space: nowrap;
+  font-size: 10.6px; font-weight: 500; line-height: 1.35;
 }
 .dsh-snip-idea-note { margin: 0; color: var(--snip-ink-3); font-size: 11px; }
 .dsh-snip-idea-summary {
+  min-width: 0; max-width: 100%;
   padding: 16px 18px;
   border: 1px solid var(--snip-line); border-left: 3px solid var(--snip-accent);
   border-radius: var(--dsw-radius-lg);
@@ -2250,16 +2319,18 @@ window.__ModuleLoader__.load({
 .dsh-snip-idea-summary p { margin: 5px 0 0; font-size: 13.4px; font-weight: 520; line-height: 1.55; }
 .dsh-snip-idea-sections { display: flex; flex-direction: column; gap: 20px; }
 .dsh-snip-idea-section { display: flex; flex-direction: column; gap: 10px; }
-.dsh-snip-idea-section-head { display: flex; align-items: flex-end; gap: 12px; }
+.dsh-snip-idea-section-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; min-width: 0; }
+.dsh-snip-idea-section-head > div { flex: 1 1 220px; min-width: 0; max-width: 100%; }
 .dsh-snip-idea-section-head h3 { margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -0.012em; }
 .dsh-snip-idea-section-head p { margin: 3px 0 0; color: var(--snip-ink-2); font-size: 11.6px; }
 .dsh-snip-idea-count {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; flex: none; align-items: center; justify-content: center;
   min-width: 24px; height: 22px; margin-left: auto; padding: 0 7px;
   border-radius: 999px; background: var(--snip-accent-tint); color: var(--snip-accent);
   font-size: 10.6px; font-weight: 650;
 }
-.dsh-snip-idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dsh-snip-idea-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.dsh-snip-idea-grid > * { min-width: 0; max-width: 100%; }
 .dsh-snip-idea-card {
   display: flex; flex-direction: column; gap: 8px; min-width: 0;
   padding: 16px 17px 15px;
@@ -2269,6 +2340,7 @@ window.__ModuleLoader__.load({
   box-shadow: var(--snip-shadow);
 }
 .dsh-snip-idea-card-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.dsh-snip-idea-card-top .dsh-snip-trigger { flex: 0 1 auto; }
 .dsh-snip-idea-badge {
   margin-left: auto; flex: none;
   padding: 3px 8px; border-radius: 999px;
@@ -2310,29 +2382,60 @@ window.__ModuleLoader__.load({
 .dsh-snip-idea-empty p { margin: 0; }
 .dsh-snip-empty {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: 100%; min-width: 0; max-width: 100%;
   padding: 54px 24px;
   border: 1px dashed var(--snip-line-strong); border-radius: var(--dsw-radius-xl);
   background: color-mix(in srgb, var(--snip-card) 72%, transparent);
   color: var(--snip-ink-2); text-align: center;
 }
 .dsh-snip-empty h2 { margin: 2px 0 0; color: var(--dsw-alias-label-primary); font-size: 14.5px; font-weight: 600; }
-.dsh-snip-empty p { margin: 0 0 6px; font-size: 12px; max-width: 420px; }
-@media (max-width: 1240px) {
+.dsh-snip-empty p { margin: 0 0 6px; max-width: min(420px, 100%); font-size: 12px; }
+
+/* The page lives in the harness's main pane, beside a sidebar. Viewport
+   breakpoints therefore miss the width that is actually available to this
+   panel; respond to the page container instead. */
+@container dsh-snip (max-width: 1180px) {
   .dsh-snip-body { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); gap: 16px; }
-  .dsh-snip-inner { padding: 20px 20px 22px; }
+  .dsh-snip-inner { --snip-pad-top: 20px; --snip-pad-inline: 20px; --snip-pad-bottom: 22px; }
   .dsh-snip-idea-hero { gap: 16px; padding: 20px 22px; }
 }
-@media (max-width: 980px) {
+/* While both panes share the row, a two-up card grid leaves too little room
+   for a title and trigger. Keep the list one-up until the panes stack. */
+@container dsh-snip (max-width: 1080px) {
+  .dsh-snip-cards { grid-template-columns: minmax(0, 1fr); }
+}
+@container dsh-snip (max-width: 860px) {
   .dsh-snip-body { grid-template-columns: minmax(0, 1fr); }
   .dsh-snip-editor { position: static; }
-  .dsh-snip-cards { grid-template-columns: minmax(0, 1fr); }
-  .dsh-snip-fields { grid-template-columns: minmax(0, 1fr); }
-  .dsh-snip-inner { padding: 18px 16px 22px; }
+  .dsh-snip-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dsh-snip-inner { --snip-pad-top: 18px; --snip-pad-inline: 16px; --snip-pad-bottom: 22px; }
   .dsh-snip-title { font-size: 22px; }
   .dsh-snip-idea-hero { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .dsh-snip-idea-hero-actions { align-items: flex-start; }
   .dsh-snip-idea-hint { max-width: none; text-align: left; }
+}
+@container dsh-snip (max-width: 680px) {
   .dsh-snip-idea-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container dsh-snip (max-width: 620px) {
+  .dsh-snip-cards { grid-template-columns: minmax(0, 1fr); }
+  .dsh-snip-fields { grid-template-columns: minmax(0, 1fr); }
+  .dsh-snip-inner { --snip-pad-top: 16px; --snip-pad-inline: 14px; --snip-pad-bottom: 20px; gap: 14px; }
+  .dsh-snip-editor { gap: 12px; padding: 16px; }
+  .dsh-snip-idea-hero { padding: 16px 18px; }
+}
+@container dsh-snip (max-width: 560px) {
+  .dsh-snip-head { gap: 10px 12px; }
+  .dsh-snip-head-actions { width: 100%; justify-content: flex-start; margin-left: 0; }
+  .dsh-snip-title { font-size: 20px; }
+  .dsh-snip-foot-actions { margin-left: 0; }
+  .dsh-snip-empty { padding: 36px 16px; }
+  .dsh-snip-idea-actions .dsh-snip-btn--ghost { margin-right: 0; }
+}
+@container dsh-snip (max-width: 380px) {
+  .dsh-snip-head-actions { align-items: stretch; flex-direction: column; }
+  .dsh-snip-head-actions .dsh-snip-btn { width: 100%; }
+  .dsh-snip-confirm-actions { width: 100%; margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dsh-snip-page * { transition: none !important; }

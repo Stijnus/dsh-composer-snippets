@@ -404,6 +404,22 @@ function textOf(node) {
   return (node.children ?? []).map(textOf).join('')
 }
 
+/** The page's inline stylesheet as rendered with the panel. */
+function stylesheetOf(tree) {
+  let css = ''
+  walk(tree, (node) => {
+    if (node.type === 'style' && typeof node.children?.[0] === 'string') css = node.children[0]
+  })
+  return css
+}
+
+/** One exact CSS rule body, so layout assertions do not depend on whitespace. */
+function cssRule(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))
+  return match?.[1] ?? ''
+}
+
 /** First button whose text equals `label`. */
 function findButton(tree, label) {
   let found
@@ -459,6 +475,66 @@ test('the panel renders the loaded catalog and its empty state', () => {
   assert.match(textOf(tree), /emptyTitle/)
 })
 
+test('the library responds to its pane width and guards against horizontal overflow', () => {
+  const css = stylesheetOf(renderPanel())
+  const page = cssRule(css, '.dsh-snip-page')
+  assert.match(page, /container-type:\s*inline-size/)
+  assert.match(page, /container-name:\s*dsh-snip/)
+
+  // The pane sits beside the sidebar, so viewport media queries under-report
+  // how much room this page has. Layout changes must use its own container.
+  assert.doesNotMatch(css, /@media\s*\(max-width:/)
+  for (const width of [1180, 1080, 860, 680, 620, 560, 380]) {
+    assert.match(css, new RegExp(`@container\\s+dsh-snip\\s+\\(max-width:\\s*${width}px\\)`))
+  }
+
+  // Shrinkable grid/flex children and form controls are what stop long
+  // triggers, titles, paths, and inputs from widening the page.
+  assert.match(cssRule(css, '.dsh-snip-cards > div'), /min-width:\s*0/)
+  assert.match(cssRule(css, '.dsh-snip-card'), /max-width:\s*100%/)
+  assert.match(cssRule(css, '.dsh-snip-card'), /min-width:\s*0/)
+  assert.match(cssRule(css, '.dsh-snip-card'), /overflow:\s*hidden/)
+  assert.match(cssRule(css, '.dsh-snip-card-title'), /text-overflow:\s*ellipsis/)
+  assert.match(cssRule(css, '.dsh-snip-trigger'), /text-overflow:\s*ellipsis/)
+  assert.match(cssRule(css, '.dsh-snip-input, .dsh-snip-textarea'), /min-width:\s*0/)
+  assert.match(cssRule(css, '.dsh-snip-foot-info'), /min-width:\s*0/)
+  assert.match(cssRule(css, '.dsh-snip-idea-card'), /min-width:\s*0/)
+
+  // When the host collapses its sidebar, its window controls and reopen seat
+  // overlay the top-left of the page. The inset must honor the host's
+  // published clearance without moving the header while the sidebar is open.
+  const inner = cssRule(css, '.dsh-snip-inner')
+  assert.match(inner, /--dsh-frame-leading-clearance,\s*0px/)
+  assert.match(inner, /--dsh-frame-top-clearance,\s*0px/)
+  assert.match(inner, /max\(\s*var\(--snip-pad-top\)/)
+  // Only the left edge needs the chrome clearance; the right edge keeps its
+  // normal inset so collapsing the sidebar never narrows the content twice.
+  assert.match(
+    inner.replace(/\s+/g, ' '),
+    /padding: max\([^;]+\) var\(--snip-pad-inline\) var\(--snip-pad-bottom\) max\([^;]+\);/,
+  )
+})
+
+test('the library uses one column whenever its list pane is narrow', () => {
+  const css = stylesheetOf(renderPanel())
+  const compact = css.indexOf('@container dsh-snip (max-width: 1080px)')
+  const stacked = css.indexOf('@container dsh-snip (max-width: 860px)')
+  const narrow = css.indexOf('@container dsh-snip (max-width: 620px)')
+  assert.ok(compact >= 0 && compact < stacked && stacked < narrow)
+
+  const compactCss = css.slice(compact, stacked)
+  assert.match(compactCss, /\.dsh-snip-cards\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+
+  const stackedCss = css.slice(stacked, narrow)
+  assert.match(stackedCss, /\.dsh-snip-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  assert.match(stackedCss, /\.dsh-snip-editor\s*\{[^}]*position:\s*static/)
+  assert.match(stackedCss, /\.dsh-snip-cards\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
+
+  const narrowCss = css.slice(narrow)
+  assert.match(narrowCss, /\.dsh-snip-cards\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+  assert.match(narrowCss, /\.dsh-snip-fields\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/)
+})
+
 test('Save sends the kind and order the panel loaded', async () => {
   renderPanel()
   findCard(panelTree, 'Daily standup').props.onClick()
@@ -482,6 +558,27 @@ test('Save sends the kind and order the panel loaded', async () => {
       order: 10,
       body: 'Today is {{date}} and it is {{weekday}}.\nStatus: green.',
     })
+  } finally {
+    restore()
+  }
+})
+
+test('Save feedback renders beside the editor actions, not above the list', async () => {
+  renderPanel()
+  findCard(panelTree, 'Daily standup').props.onClick()
+  const save = findButton(panelTree, 'save')
+  assert.notEqual(save, undefined)
+
+  const { restore } = captureRequests(() => ({ ok: true, id: 'standup', catalog: catalogPayload }))
+  try {
+    save.props.onClick()
+    await settle()
+    let editor
+    walk(panelTree, (node) => {
+      if (node.props?.className === 'dsh-snip-editor') editor = node
+    })
+    assert.notEqual(editor, undefined)
+    assert.match(textOf(editor), /saved/)
   } finally {
     restore()
   }
