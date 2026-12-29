@@ -31,10 +31,10 @@ export const name = 'composer-snippets'
  * Host services owned by the web composition.
  *
  * `connection.admit()` resolves its credential verifier through the
- * `connection.authentication` sub-service, so a Host that splits the two
- * (DSH 0.3.0 and later) requires the caller to inject both names.
+ * `connection:authentication` sub-service, so a Host that splits the two
+ * requires the caller to inject both names (colon form since DSH 0.4).
  */
-export const inject = ['connection', 'connection.authentication', 'webServer', 'commands']
+export const inject = ['connection', 'connection:authentication', 'webServer', 'commands']
 
 /** Same-origin catalog endpoint read by the browser half. */
 const CATALOG_PATH = '/snippets/catalog'

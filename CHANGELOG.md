@@ -4,6 +4,14 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.3.5 — 2026-12-29
+
+### Fixed
+
+- Install and activate on DeepSeek Harness 0.4.0-rc.1: `engines.dsh` now accepts
+  `>=0.4.0-rc.1 <0.5.0-0`, and the Host injects the renamed
+  `connection:authentication` service key.
+
 ## 0.3.4 — 2026-12-24
 
 ### Fixed

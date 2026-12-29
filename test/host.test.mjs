@@ -99,9 +99,9 @@ function fakeHost(admit = () => ({ peer: { principal: { kind: 'owner' } } }), se
   return { ctx, captured }
 }
 
-test('injects both connection services so admit() resolves on DSH 0.3', () => {
+test('injects both connection services with the colon-form authentication key', () => {
   assert.ok(inject.includes('connection'))
-  assert.ok(inject.includes('connection.authentication'))
+  assert.ok(inject.includes('connection:authentication'))
 })
 
 test('parseFrontmatter splits metadata from the body', () => {

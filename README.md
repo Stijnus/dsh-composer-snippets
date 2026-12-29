@@ -17,9 +17,9 @@ in the plugin is the one you start from Ideas.
 
 **Current release: [latest on npm](https://www.npmjs.com/package/dsh-composer-snippets)** · [Install](#install) · [Usage](#usage) · [中文说明](#中文说明)
 
-> **DSH 0.3 minimum.** This release requires DeepSeek Harness
-> `>=0.3.0-rc.1 <0.4.0-0`. 0.2.x is no longer supported; stay on
-> `dsh-composer-snippets@0.3.0` if you still run 0.2.x.
+> **DSH 0.4 minimum.** This release requires DeepSeek Harness
+> `>=0.4.0-rc.1 <0.5.0-0`. Stay on `dsh-composer-snippets@0.3.4` for
+> Harness 0.3.x.
 
 - **Two insertion paths** — browse by typing `/`, or fire a short trigger with **Space** when the name is already in your fingers. Both insert the same file body at the caret, editable and unsent.
 - **A manager in the sidebar** — search the library, edit frontmatter and body side by
@@ -63,9 +63,9 @@ sidebar, and the `/` menu gains a **Snippets** group.
 
 ## Install
 
-Requires **DeepSeek Harness 0.3.0-rc.1 or later** (`>=0.3.0-rc.1 <0.4.0-0`).
-0.2.x is no longer supported; stay on `dsh-composer-snippets@0.3.0` if you
-still run 0.2.x. The plugin runs in the desktop app and the Web GUI.
+Requires **DeepSeek Harness 0.4.0-rc.1 or later** (`>=0.4.0-rc.1 <0.5.0-0`).
+Stay on `dsh-composer-snippets@0.3.4` for Harness 0.3.x. The plugin runs in the
+desktop app and the Web GUI.
 
 In the **DeepSeek Harness desktop app or Web GUI**: **Plugins → Add plugin**, enter
 
