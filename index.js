@@ -54,6 +54,17 @@ const VERSION_PATH = '/snippets/version'
 const PACKAGE_NAME = 'dsh-composer-snippets'
 const REPOSITORY_URL = 'https://github.com/Stijnus/dsh-composer-snippets'
 const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+
+/** Read the installed manifest on each request so a linked bump shows at once. */
+function currentVersion() {
+  try {
+    const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
+    if (typeof version === 'string' && version !== '') return version
+  } catch {
+    // A missing or unreadable manifest leaves the loaded version.
+  }
+  return packageJson.version
+}
 /** Hard cap for one write request body, independent of the per-file limit. */
 const MAX_REQUEST_BYTES = 2 * 1024 * 1024
 /** A settings request carries only a handful of short values. */
@@ -164,7 +175,7 @@ export function apply(ctx, config) {
 
   const versionProbe = createVersionProbe({
     name: PACKAGE_NAME,
-    current: packageJson.version,
+    current: currentVersion,
     repository: REPOSITORY_URL,
   })
   ctx.effect(() => ctx.webServer.register({
@@ -1222,7 +1233,7 @@ async function serveVersion(ctx, probe, request, response) {
   } catch {
     respond(response, 200, {
       name: PACKAGE_NAME,
-      current: packageJson.version,
+      current: currentVersion(),
       latest: null,
       status: 'unreachable',
       registry: null,
