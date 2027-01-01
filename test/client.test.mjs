@@ -61,8 +61,11 @@ function useRef(initial) {
 
 const clientModule = specification.factory(
   (specifier) => {
-    assert.equal(specifier, 'react')
-    return React
+    if (specifier === 'react') return React
+    if (specifier === 'react-dom') {
+      return { createPortal: (children, container) => ({ type: 'portal', props: {}, children, container }) }
+    }
+    throw new Error(`unexpected module: ${specifier}`)
   },
 )
 
@@ -316,7 +319,7 @@ test('an empty or failed catalog leaves the menu usable', async () => {
 })
 
 test('registers the Snippets page and its sidebar entry', () => {
-  assert.equal(registrations.length, 2)
+  assert.equal(registrations.length, 4)
 
   const entry = registrations.find(item => item.options.name === 'sidebar.panellist')
   assert.notEqual(entry, undefined)
@@ -330,6 +333,18 @@ test('registers the Snippets page and its sidebar entry', () => {
   assert.equal(page.options.key, 'snippets')
   assert.equal(page.options.locale, 'composer-snippets')
   assert.equal(typeof page.component, 'function')
+
+  const bundleConfig = registrations.find(item => item.options.name === 'plugins.bundle.config')
+  assert.notEqual(bundleConfig, undefined)
+  assert.equal(bundleConfig.options.key, 'dsh-composer-snippets')
+  assert.equal(typeof bundleConfig.component, 'function')
+
+  const bundleSettings = registrations.find(item => item.options.name === 'plugins.bundle.settings')
+  assert.notEqual(bundleSettings, undefined)
+  assert.equal(bundleSettings.options.id, 'composer-snippets-version')
+  assert.equal(bundleSettings.options.order, 60)
+  assert.equal(bundleSettings.options.label(), 'Version information')
+  assert.equal(typeof bundleSettings.component, 'function')
 })
 
 test('the panel ships the same copy in English and Chinese', () => {

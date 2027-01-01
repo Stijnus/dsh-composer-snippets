@@ -478,6 +478,21 @@ order: 10
 因此修改文件后下一次打开菜单或展开触发词即可看到。读取失败时保留上次成功的目录，
 并在控制台记录一次警告。
 
+### 插件设置页
+
+在 **My Plugins → 快捷片段 → Settings** 中，可以直接修改插件配置，无需手动编辑
+`cordis.patch.yml`：片段目录、**只使用这些目录**（`replaceDefaults`）、保存目录
+（`writeDirectory`），以及灵感页的时间窗（`suggest.windowHours`）和可选的模型路由
+（`suggest.provider` / `suggest.model`）。保存会通过 Host 的配置编辑器写入当前配置的
+插件行，并立即生效；其他数值上限仍可在下面 `cordis.patch.yml` 的 `config` 中设置。
+
+插件页右侧 **Version information** 栏中，原生 Current version、Code source、Package name
+之下新增 **Latest release** 卡片，用于比较已安装版本与 npm 最新发布版本，并提供
+**Check again**，卡片会停留在设置表单旁边而不会滚到表单下方。有新版本时会显示版本号和
+GitHub 发布链接。通过 `link:` 或本地检出安装的副本不会被这项检查替换，请更新检出或从
+npm 安装新版本。Host 会请求 npm registry（`GET /snippets/version`，以 npm 国内镜像为
+备用），并缓存成功结果五分钟；**Check again** 会立即重新检查。
+
 ## 已知限制
 
 - 仅支持 Web 与桌面版输入框，暂无 CLI 或 SDK 入口。
@@ -505,7 +520,10 @@ npm pack --dry-run
 保存/删除端点、提示词收集、建议解析，以及带缓存的 suggest 路由。
 `test/client.test.mjs` 用假的模块加载器加载 `client.js`，覆盖菜单候选、直接展开
 触发词、占位符、选择解析、注册的 source 对象、管理页的保存/复制/删除请求，以及
-灵感页的分析、保存和查看流程。
+灵感页的分析、保存和查看流程。`test/settings.test.mjs` 覆盖设置端点，
+`test/version.test.mjs` 覆盖 npm 版本辅助函数与 `/snippets/version`，
+`test/version-ui.test.mjs` 覆盖插件页 Settings 标签与右侧版本卡片，包括所有检查状态
+和 **Check again**。
 
 客户端注册到 Harness 自带的 input-trigger 服务，并依赖对话输入状态机应用菜单选择和
 空格裁决产生的 `text` 结果。Host 使用 `webServer`、`connection` 和 `commands` 服务，

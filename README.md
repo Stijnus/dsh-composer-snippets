@@ -381,7 +381,7 @@ stay read-only in the app; **Duplicate** before editing.
 
 ## How it works
 
-- **Host half.** `index.js` registers four owner-only routes on the Harness web server
+- **Host half.** `index.js` registers six owner-only routes on the Harness web server
   through `ctx.connection.admit()`:
   - `GET /snippets/catalog` returns the snippets, scanned directories, warnings, write
     directory, and the Ideas window in hours.
@@ -392,6 +392,11 @@ stay read-only in the app; **Duplicate** before editing.
   - `POST /snippets/suggest` reads the candidate sessions through `ctx.sessionQuery`,
     strips injected blocks and `/commands`, skips subagent sessions and a fork's
     inherited prefix, clips prompts, and makes one `ctx.llm` call.
+  - `GET /snippets/settings` returns the configured folders, flags, and Ideas route
+    plus the effective scan/save paths; `POST /snippets/settings` validates the
+    changes and saves them to the active profile's Loader row config through
+    `configEditor`.
+  - `GET /snippets/version` reads the latest npm release for the version card.
 - **Scanning.** Directories are read in precedence order. Frontmatter is parsed with the
   small YAML subset above.
 - **Suggestions.** The model is asked for recurring snippets, new patterns, and at most a
@@ -455,6 +460,28 @@ All keys are optional. Add them under the plugin's `config` in
 
 </details>
 
+### My Plugins page
+
+On **My Plugins → Snippets → Settings**, the plugin page edits the same
+configuration without hand-editing `cordis.patch.yml`: snippet folders,
+**Use only these folders** (`replaceDefaults`), the save folder
+(`writeDirectory`), and the Ideas window (`suggest.windowHours`) plus an
+optional model route (`suggest.provider` / `suggest.model`). Saving writes the
+active profile's row config through the Host's config editor and applies the
+change immediately; the other numeric limits stay available under `config` in
+`cordis.patch.yml` below.
+
+In the right-hand **Version information** rail, below the native Current
+version, Code source, and Package name facts, a **Latest release** card
+compares the installed version with the latest npm release and offers
+**Check again**, so it stays beside the settings instead of scrolling below the
+form. When a newer release exists it shows the version and a link to its GitHub
+release. A copy installed with `link:` or from a local checkout is never
+replaced by that check, so update the checkout or install the new release from
+npm. The Host asks the npm registry (`GET /snippets/version`, with npm's
+mainland mirror as fallback) and caches a successful answer for five minutes;
+**Check again** asks again immediately.
+
 ## Privacy and limits
 
 - Insertion, listing, editing, and saving are local and never call a model.
@@ -489,7 +516,10 @@ suggestion parsing, and the suggest route with its cache. `test/client.test.mjs`
 loads `client.js` with a fake module loader and exercises menu candidates,
 direct trigger expansion, placeholders, pick resolution, the registered source
 object, the manager's save/duplicate/delete requests, and the Ideas tab's
-analyze, save, and review flows.
+analyze, save, and review flows. `test/settings.test.mjs` covers the settings
+route, `test/version.test.mjs` the npm version helper and `/snippets/version`,
+and `test/version-ui.test.mjs` the bundle Settings tab and right-rail version
+card, including every check state and **Check again**.
 
 The client registers into the shipped input-trigger service and relies on the
 conversation input machine applying `text` outcomes from menu picks and Space

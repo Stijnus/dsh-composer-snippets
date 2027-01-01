@@ -19,10 +19,12 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createVersionProbe } from './lib/version-check.js'
 
 /** Loader row name. */
 export const name = 'composer-snippets'
@@ -44,8 +46,22 @@ const SAVE_PATH = '/snippets/save'
 const DELETE_PATH = '/snippets/delete'
 /** Ask the configured model for snippet suggestions from recent prompts. */
 const SUGGEST_PATH = '/snippets/suggest'
+/** Read and save the plugin settings surfaced on the My Plugins page. */
+const SETTINGS_PATH = '/snippets/settings'
+/** Compare the running version with the latest npm release. */
+const VERSION_PATH = '/snippets/version'
+/** Package name and repo used by the version check. */
+const PACKAGE_NAME = 'dsh-composer-snippets'
+const REPOSITORY_URL = 'https://github.com/Stijnus/dsh-composer-snippets'
+const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 /** Hard cap for one write request body, independent of the per-file limit. */
 const MAX_REQUEST_BYTES = 2 * 1024 * 1024
+/** A settings request carries only a handful of short values. */
+const MAX_SETTINGS_REQUEST_BYTES = 64 * 1024
+/** Bounds for the settings form fields. */
+const MAX_SETTINGS_DIRECTORIES = 50
+const MAX_SETTINGS_PATH = 1024
+const MAX_SETTINGS_ROUTE = 120
 /** A suggestion request names session ids only, so its body stays small. */
 const MAX_SUGGEST_REQUEST_BYTES = 64 * 1024
 /** Frontmatter keys the manager owns; any other key is preserved on save. */
@@ -112,6 +128,9 @@ export function apply(ctx, config) {
   const options = resolveOptions(config)
   const cache = createCatalogCache(options)
   const suggestions = createSuggestionCache(options.suggest)
+  // Kept so GET/POST /snippets/settings can round-trip the raw row config
+  // without turning resolved defaults into persisted choices.
+  const settingsState = { config: config !== null && typeof config === 'object' ? { ...config } : {} }
 
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
@@ -136,6 +155,23 @@ export function apply(ctx, config) {
     path: DELETE_PATH,
     handler: (request, response) => serveWrite(ctx, cache, request, response, 'delete'),
   }), 'snippets: delete route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: SETTINGS_PATH,
+    handler: (request, response) => serveSettings(ctx, options, cache, suggestions, settingsState, request, response),
+  }), 'snippets: settings route')
+
+  const versionProbe = createVersionProbe({
+    name: PACKAGE_NAME,
+    current: packageJson.version,
+    repository: REPOSITORY_URL,
+  })
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: VERSION_PATH,
+    handler: (request, response) => serveVersion(ctx, versionProbe, request, response),
+  }), 'snippets: version route')
 
   ctx.effect(() => ctx.commands.register({
     name: 'snippets',
@@ -1007,6 +1043,193 @@ async function serveCatalog(ctx, cache, request, response) {
     respond(response, 200, await cache.read())
   } catch (error) {
     respond(response, 500, { error: 'catalog-failed', message: messageOf(error) })
+  }
+}
+
+/** Require an owner peer; returns the rejection to send, or null. */
+function ownerRejection(ctx, request) {
+  const admission = ctx.connection.admit(request)
+  if ('rejection' in admission) {
+    return { status: admission.rejection, error: admission.rejection === 401 ? 'unauthorized' : 'forbidden' }
+  }
+  if (admission.peer.principal.kind !== 'owner') return { status: 403, error: 'forbidden' }
+  return null
+}
+
+/** Settings payload: configured values plus the effective scan/save paths. */
+function settingsView(options, config) {
+  const source = config !== null && typeof config === 'object' ? config : {}
+  const configured = Array.isArray(source.directories)
+    ? source.directories.filter(entry => typeof entry === 'string')
+    : []
+  return {
+    directories: configured,
+    replaceDefaults: source.replaceDefaults === true,
+    writeDirectory: typeof source.writeDirectory === 'string' ? source.writeDirectory : '',
+    suggest: {
+      provider: options.suggest.provider,
+      model: options.suggest.model,
+      windowHours: options.suggest.windowHours,
+    },
+    effective: {
+      directories: options.directories.slice(),
+      writeDirectory: options.writeDirectory,
+      writable: options.directories.some(directory => samePath(directory, options.writeDirectory)),
+    },
+  }
+}
+
+/** Validate one settings POST body; returns the config changes or null. */
+function settingsChanges(payload) {
+  const changes = {}
+  if (Object.hasOwn(payload, 'directories')) {
+    if (!Array.isArray(payload.directories) || payload.directories.length > MAX_SETTINGS_DIRECTORIES) return null
+    const entries = []
+    for (const entry of payload.directories) {
+      if (typeof entry !== 'string') return null
+      const trimmed = entry.trim()
+      if (trimmed === '') continue
+      if (trimmed.length > MAX_SETTINGS_PATH) return null
+      entries.push(trimmed)
+    }
+    changes.directories = entries
+  }
+  if (Object.hasOwn(payload, 'replaceDefaults')) {
+    if (typeof payload.replaceDefaults !== 'boolean') return null
+    changes.replaceDefaults = payload.replaceDefaults
+  }
+  if (Object.hasOwn(payload, 'writeDirectory')) {
+    if (typeof payload.writeDirectory !== 'string' || payload.writeDirectory.length > MAX_SETTINGS_PATH) return null
+    changes.writeDirectory = payload.writeDirectory.trim()
+  }
+  const suggest = {}
+  if (Object.hasOwn(payload, 'windowHours')) {
+    const value = payload.windowHours
+    if (!Number.isInteger(value) || value < 1 || value > 168) return null
+    suggest.windowHours = value
+  }
+  if (Object.hasOwn(payload, 'provider') || Object.hasOwn(payload, 'model')) {
+    const provider = typeof payload.provider === 'string' ? payload.provider.trim() : null
+    const model = typeof payload.model === 'string' ? payload.model.trim() : null
+    if (provider === null || model === null) return null
+    if (provider.length > MAX_SETTINGS_ROUTE || model.length > MAX_SETTINGS_ROUTE) return null
+    // A route override is a pair; half a pair would pin nothing.
+    if ((provider === '') !== (model === '')) return null
+    suggest.provider = provider
+    suggest.model = model
+  }
+  if (Object.keys(suggest).length > 0) changes.suggest = suggest
+  return changes
+}
+
+/**
+ * Read or save the plugin settings through the active profile's config editor.
+ * A successful save also updates the scanner and Ideas options in memory, so
+ * the new directories and route apply even when the Harness does not re-apply
+ * the plugin on a config edit.
+ */
+async function serveSettings(ctx, options, cache, suggestions, state, request, response) {
+  try {
+    const rejection = ownerRejection(ctx, request)
+    if (rejection !== null) {
+      respond(response, rejection.status, { error: rejection.error })
+      return
+    }
+    if (request.method === 'GET') {
+      respond(response, 200, settingsView(options, state.config))
+      return
+    }
+    if (request.method !== 'POST') {
+      response.setHeader('allow', 'GET, POST')
+      respond(response, 405, { error: 'method-not-allowed' })
+      return
+    }
+    const payload = await readJsonBody(request, MAX_SETTINGS_REQUEST_BYTES)
+    if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+      respond(response, 400, { error: 'invalid-body' })
+      return
+    }
+    const changes = settingsChanges(payload)
+    if (changes === null) {
+      respond(response, 400, { error: 'invalid-settings' })
+      return
+    }
+    if (Object.keys(changes).length === 0) {
+      respond(response, 400, { error: 'invalid-body' })
+      return
+    }
+    const editor = typeof ctx.get === 'function' ? ctx.get('configEditor') : undefined
+    const entry = ctx.fiber?.entry
+    if (editor === undefined || editor === null || typeof editor.edit !== 'function' || entry === undefined) {
+      respond(response, 503, { error: 'settings-unavailable' })
+      return
+    }
+    let written
+    try {
+      await editor.edit(entry, (current) => {
+        const base = current !== null && typeof current === 'object' && !Array.isArray(current) ? current : {}
+        const baseSuggest = base.suggest !== null && typeof base.suggest === 'object' && !Array.isArray(base.suggest)
+          ? base.suggest
+          : {}
+        const { suggest: suggestChanges, ...rest } = changes
+        written = suggestChanges === undefined
+          ? { ...base, ...rest }
+          : { ...base, ...rest, suggest: { ...baseSuggest, ...suggestChanges } }
+        return written
+      })
+    } catch {
+      respond(response, 500, { error: 'save-failed' })
+      return
+    }
+    const next = resolveOptions(written)
+    Object.assign(options, next)
+    // Create the suggestion cache options object before this save so it keeps
+    // the same reference the cache reads from.
+    Object.assign(suggestions.options, next.suggest)
+    cache.clear()
+    suggestions.clear()
+    state.config = written
+    respond(response, 200, settingsView(options, state.config))
+  } catch (error) {
+    if (error instanceof SnippetWriteError) {
+      respond(response, error.status, { error: error.code, message: error.message })
+      return
+    }
+    respond(response, 500, { error: 'settings-failed', message: messageOf(error) })
+  }
+}
+
+/**
+ * Report the latest npm release beside the running version for a linked copy.
+ * The probe caches a successful answer for five minutes; `?refresh=1` (Check
+ * again) asks the registry again. Registry failures become a status value so
+ * the Plugins page can show a retryable message instead of an HTTP error.
+ */
+async function serveVersion(ctx, probe, request, response) {
+  const rejection = ownerRejection(ctx, request)
+  if (rejection !== null) {
+    respond(response, rejection.status, { error: rejection.error })
+    return
+  }
+  if (request.method !== 'GET') {
+    response.setHeader('allow', 'GET')
+    respond(response, 405, { error: 'method-not-allowed' })
+    return
+  }
+  const url = new URL(request.url ?? VERSION_PATH, 'http://localhost')
+  try {
+    respond(response, 200, await probe(url.searchParams.get('refresh') === '1'))
+  } catch {
+    respond(response, 200, {
+      name: PACKAGE_NAME,
+      current: packageJson.version,
+      latest: null,
+      status: 'unreachable',
+      registry: null,
+      npmUrl: `https://www.npmjs.com/package/${PACKAGE_NAME}`,
+      releaseUrl: `${REPOSITORY_URL}/releases/latest`,
+      checkedAt: Date.now(),
+    })
   }
 }
 

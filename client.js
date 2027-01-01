@@ -23,6 +23,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    const ReactDOM = require('react-dom')
     const { useEffect, useMemo, useRef, useState, useSyncExternalStore } = React
 
     /** Same-origin endpoints served by the Host half. */
@@ -30,6 +31,12 @@ window.__ModuleLoader__.load({
     const SAVE_PATH = '/snippets/save'
     const DELETE_PATH = '/snippets/delete'
     const SUGGEST_PATH = '/snippets/suggest'
+    /** Plugin settings persisted to the active profile's Loader row config. */
+    const SETTINGS_PATH = '/snippets/settings'
+    /** Latest-release check served by the Host half. */
+    const VERSION_PATH = '/snippets/version'
+    /** Exact npm package name, used for the My Plugins slot keys. */
+    const PACKAGE_NAME = 'dsh-composer-snippets'
     /** Fallback review window when the Host catalog does not name one. */
     const DEFAULT_SUGGEST_HOURS = 24
     /** Candidate sessions sent to the Host; the Host reads them newest first. */
@@ -152,6 +159,51 @@ window.__ModuleLoader__.load({
         ideaCached: 'Cached result',
         ideaGenerated: 'Generated {time}',
         ideaTruncated: 'Stopped early to stay fast; not every session was read.',
+        summary: 'Snippet folders, save location, and Ideas window.',
+        settingsTitle: 'Snippet settings',
+        settingsIntro: 'These values are saved to the active Harness profile. Folders configured here run before the personal and bundled folders.',
+        settingsLoading: 'Loading snippet settings…',
+        settingsLoadFailed: 'Snippet settings could not be loaded.',
+        settingsRetry: 'Retry',
+        settingsDirectories: 'Snippet folders',
+        settingsDirectoriesNote: 'One folder per line. Absolute or ~/ paths; scanned before the personal and bundled folders.',
+        settingsReplaceDefaults: 'Use only these folders',
+        settingsReplaceDefaultsNote: 'Skip ~/.dsh/snippets and the bundled examples.',
+        settingsWriteDirectory: 'Save new snippets to',
+        settingsWriteDirectoryNote: 'Leave empty for the personal folder. It must be one of the scanned folders, or saving is disabled.',
+        settingsScanned: 'Scanning',
+        settingsSavesTo: 'Saves to',
+        settingsNotWritable: 'Saving is off: this folder is not among the scanned folders.',
+        settingsIdeas: 'Ideas',
+        settingsProvider: 'Model provider',
+        settingsModel: 'Model',
+        settingsModelNote: 'Set both to pin the Ideas route, or leave both empty to follow the app default.',
+        settingsWindowHours: 'Prompt window (hours)',
+        settingsWindowHoursNote: 'How far back Ideas reads your prompts (1–168).',
+        settingsSave: 'Save',
+        settingsSaving: 'Saving…',
+        settingsSaved: 'Saved',
+        settingsSaveFailed: 'Could not save the settings. Check the values and try again.',
+        settingsInvalid: 'Check the values before saving.',
+        versionTitle: 'Version information',
+        versionRailTitle: 'Latest release',
+        versionCheck: 'Check again',
+        versionChecking: 'Checking…',
+        versionUpToDate: 'Up to date',
+        versionAvailable: 'Update available: {version}',
+        versionAhead: 'Ahead of npm',
+        versionAheadDetail: 'This local copy ({current}) is newer than the latest release ({latest}).',
+        versionUnpublished: 'Not published on npm',
+        versionUnpublishedDetail: 'There is no release to compare with this build.',
+        versionUnreachable: 'Couldn’t check for updates',
+        versionUnreachableDetail: 'The npm registry could not be reached. Try again later.',
+        versionUnknown: 'Couldn’t compare versions',
+        versionUnknownDetail: 'Installed {current}, latest {latest}.',
+        versionLastChecked: 'Last checked at {time}',
+        versionCurrent: 'Current version',
+        versionLatest: 'Latest version',
+        versionRelease: 'View release',
+        versionLinkedNote: 'This copy is linked from a local folder. Update its git checkout to pick up a new release.',
       },
       zh: {
         panel: '快捷片段',
@@ -254,6 +306,51 @@ window.__ModuleLoader__.load({
         ideaCached: '缓存结果',
         ideaGenerated: '生成于 {time}',
         ideaTruncated: '为保证速度提前停止，未读取全部会话。',
+        summary: '片段目录、保存位置与灵感页时间窗。',
+        settingsTitle: '片段设置',
+        settingsIntro: '这些值会保存到当前 Harness 配置。这里配置的目录排在个人目录和内置示例目录之前。',
+        settingsLoading: '正在加载片段设置…',
+        settingsLoadFailed: '无法加载片段设置。',
+        settingsRetry: '重试',
+        settingsDirectories: '片段目录',
+        settingsDirectoriesNote: '每行一个目录。可用绝对路径或 ~/ 路径；排在个人目录和示例目录之前。',
+        settingsReplaceDefaults: '只使用这些目录',
+        settingsReplaceDefaultsNote: '跳过 ~/.dsh/snippets 和内置示例。',
+        settingsWriteDirectory: '新片段保存到',
+        settingsWriteDirectoryNote: '留空则使用个人目录。必须是已扫描的目录之一，否则保存会被禁用。',
+        settingsScanned: '扫描目录',
+        settingsSavesTo: '保存目录',
+        settingsNotWritable: '保存已禁用：该目录不在扫描目录中。',
+        settingsIdeas: '灵感页',
+        settingsProvider: '模型提供方',
+        settingsModel: '模型',
+        settingsModelNote: '两个都填可固定灵感页模型路由；都留空则跟随应用默认模型。',
+        settingsWindowHours: '提示词时间窗（小时）',
+        settingsWindowHoursNote: '灵感页读取最近多少小时的提示词（1–168）。',
+        settingsSave: '保存',
+        settingsSaving: '保存中…',
+        settingsSaved: '已保存',
+        settingsSaveFailed: '保存设置失败。请检查数值后重试。',
+        settingsInvalid: '保存前请检查数值。',
+        versionTitle: '版本信息',
+        versionRailTitle: '最新发布',
+        versionCheck: '重新检查',
+        versionChecking: '正在检查…',
+        versionUpToDate: '已是最新版本',
+        versionAvailable: '有新版本：{version}',
+        versionAhead: '领先于 npm 版本',
+        versionAheadDetail: '本地副本（{current}）比最新发布版本（{latest}）更新。',
+        versionUnpublished: '尚未发布到 npm',
+        versionUnpublishedDetail: '没有可与此构建比较的发布版本。',
+        versionUnreachable: '无法检查更新',
+        versionUnreachableDetail: '无法连接 npm registry，请稍后重试。',
+        versionUnknown: '无法比较版本',
+        versionUnknownDetail: '已安装 {current}，最新 {latest}。',
+        versionLastChecked: '上次检查于 {time}',
+        versionCurrent: '当前版本',
+        versionLatest: '最新版本',
+        versionRelease: '查看发布',
+        versionLinkedNote: '此副本从本地文件夹链接。请更新其 git 检出以获取新版本。',
       },
     }
 
@@ -2443,6 +2540,485 @@ window.__ModuleLoader__.load({
 }
 `
 
+    /** Styles for the bundle Settings tab; colours come from host tokens only. */
+    const SETTINGS_CSS = [
+      '.dsh-snip-settings{display:grid;gap:12px;max-width:760px;padding:4px 0 12px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}',
+      '.dsh-snip-settings *{box-sizing:border-box}',
+      '.dsh-snip-settings-title{margin:0;font-size:15px;font-weight:600;line-height:22px}',
+      '.dsh-snip-settings-intro{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-snip-settings-form{display:grid;gap:14px}',
+      '.dsh-snip-settings-field{display:grid;gap:5px;min-width:0}',
+      '.dsh-snip-settings-label{font-size:11px;line-height:16px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-snip-settings-input{width:100%;min-height:32px;padding:5px 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}',
+      '.dsh-snip-settings-input:focus{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-1px}',
+      '.dsh-snip-settings-textarea{resize:vertical;min-height:84px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.6}',
+      '.dsh-snip-settings-note{display:block;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-snip-settings-check{display:flex;align-items:flex-start;gap:8px;cursor:pointer}',
+      '.dsh-snip-settings-check input{margin:2px 0 0;accent-color:var(--dsw-alias-brand-primary)}',
+      '.dsh-snip-settings-check-label{display:block;font-size:12.5px;line-height:18px;font-weight:500}',
+      '.dsh-snip-settings-facts{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2)}',
+      '.dsh-snip-settings-fact{display:grid;gap:3px;min-width:0}',
+      '.dsh-snip-settings-list{margin:0;padding-left:16px;font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
+      '.dsh-snip-settings-path{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;overflow-wrap:anywhere}',
+      '.dsh-snip-settings-warn{font-size:11px;line-height:16px;color:var(--dsw-alias-state-warn-primary)}',
+      '.dsh-snip-settings-group{display:grid;gap:10px;min-width:0;margin:0;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px}',
+      '.dsh-snip-settings-legend{padding:0 4px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-snip-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}',
+      '.dsh-snip-settings-error{margin:0;font-size:11.5px;line-height:17px;color:var(--dsw-alias-state-error-primary)}',
+      '.dsh-snip-settings-failed{display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
+      '.dsh-snip-settings-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px}',
+      '.dsh-snip-settings-status{font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-snip-settings-btn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.dsh-snip-settings-btn--primary{border-color:transparent;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);font-weight:500}',
+      '.dsh-snip-settings-btn:disabled{opacity:.5;cursor:default}',
+      '.dsh-snip-settings-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '@media (max-width:640px){.dsh-snip-settings-grid{grid-template-columns:minmax(0,1fr)}}',
+    ].join('')
+
+    /**
+     * Plugin settings on My Plugins -> Snippets -> Settings. Snippet folders,
+     * the save directory, and the Ideas window live in the Loader row config;
+     * this form reads and writes them through the Host's /snippets/settings
+     * endpoint, which persists them with the profile's config editor.
+     */
+    function SnippetsSettings({ t }) {
+      const [current, setCurrent] = useState(null)
+      const [directories, setDirectories] = useState('')
+      const [replaceDefaults, setReplaceDefaults] = useState(false)
+      const [writeDirectory, setWriteDirectory] = useState('')
+      const [provider, setProvider] = useState('')
+      const [model, setModel] = useState('')
+      const [windowHours, setWindowHours] = useState('')
+      const [status, setStatus] = useState('')
+      const [saving, setSaving] = useState(false)
+      const alive = useRef(true)
+
+      function applyValue(value) {
+        setCurrent(value)
+        setDirectories((Array.isArray(value?.directories) ? value.directories : []).join('\n'))
+        setReplaceDefaults(value?.replaceDefaults === true)
+        setWriteDirectory(typeof value?.writeDirectory === 'string' ? value.writeDirectory : '')
+        setProvider(typeof value?.suggest?.provider === 'string' ? value.suggest.provider : '')
+        setModel(typeof value?.suggest?.model === 'string' ? value.suggest.model : '')
+        setWindowHours(String(value?.suggest?.windowHours ?? ''))
+      }
+
+      async function load() {
+        setCurrent(null)
+        setStatus('')
+        try {
+          const response = await fetch(SETTINGS_PATH, { headers: { accept: 'application/json' } })
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const value = await response.json()
+          if (alive.current !== true) return
+          applyValue(value)
+        } catch {
+          if (alive.current !== true) return
+          setCurrent(false)
+        }
+      }
+
+      useEffect(() => {
+        alive.current = true
+        void load()
+        return () => { alive.current = false }
+      }, [])
+
+      const loaded = current !== null && typeof current === 'object'
+      const savedDirectories = loaded && Array.isArray(current.directories) ? current.directories : []
+      const nextDirectories = directories.split('\n').map(entry => entry.trim()).filter(entry => entry !== '')
+      const hours = Number(windowHours)
+      const hoursValid = windowHours !== '' && Number.isInteger(hours) && hours >= 1 && hours <= 168
+      const routeValid = (provider.trim() === '') === (model.trim() === '')
+      const valid = hoursValid && routeValid
+      const savedProvider = loaded && typeof current.suggest?.provider === 'string' ? current.suggest.provider : ''
+      const savedModel = loaded && typeof current.suggest?.model === 'string' ? current.suggest.model : ''
+      const savedWriteDirectory = loaded && typeof current.writeDirectory === 'string' ? current.writeDirectory : ''
+      const savedHours = loaded ? current.suggest?.windowHours : undefined
+      const dirty = loaded && (
+        JSON.stringify(nextDirectories) !== JSON.stringify(savedDirectories)
+        || replaceDefaults !== (current.replaceDefaults === true)
+        || writeDirectory.trim() !== savedWriteDirectory
+        || provider.trim() !== savedProvider
+        || model.trim() !== savedModel
+        || hours !== savedHours
+      )
+
+      async function save(event) {
+        if (event !== undefined && typeof event.preventDefault === 'function') event.preventDefault()
+        if (!dirty || saving || !valid || !loaded) return
+        const changes = {}
+        if (JSON.stringify(nextDirectories) !== JSON.stringify(savedDirectories)) changes.directories = nextDirectories
+        if (replaceDefaults !== (current.replaceDefaults === true)) changes.replaceDefaults = replaceDefaults
+        if (writeDirectory.trim() !== savedWriteDirectory) changes.writeDirectory = writeDirectory.trim()
+        if (provider.trim() !== savedProvider || model.trim() !== savedModel) {
+          changes.provider = provider.trim()
+          changes.model = model.trim()
+        }
+        if (hours !== savedHours) changes.windowHours = hours
+        setSaving(true)
+        setStatus('settingsSaving')
+        try {
+          const response = await fetch(SETTINGS_PATH, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', accept: 'application/json' },
+            body: JSON.stringify(changes),
+          })
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const value = await response.json()
+          if (alive.current !== true) return
+          applyValue(value)
+          setStatus('settingsSaved')
+        } catch {
+          if (alive.current !== true) return
+          setStatus('settingsSaveFailed')
+        } finally {
+          if (alive.current === true) setSaving(false)
+        }
+      }
+
+      const effective = loaded && current.effective !== null && typeof current.effective === 'object'
+        ? current.effective
+        : null
+      const scanned = effective !== null && Array.isArray(effective.directories) ? effective.directories : []
+      const effectiveWrite = effective !== null && typeof effective.writeDirectory === 'string'
+        ? effective.writeDirectory
+        : ''
+
+      return h('div', { className: 'dsh-snip-settings' },
+        h('style', null, SETTINGS_CSS),
+        h('h3', { className: 'dsh-snip-settings-title' }, t('settingsTitle')),
+        h('p', { className: 'dsh-snip-settings-intro' }, t('settingsIntro')),
+        current === null && h('div', { className: 'dsh-snip-settings-note', role: 'status' }, t('settingsLoading')),
+        current === false && h('div', { className: 'dsh-snip-settings-failed', role: 'status' },
+          h('span', null, t('settingsLoadFailed')),
+          h('button', { type: 'button', className: 'dsh-snip-settings-btn', onClick: () => { void load() } }, t('settingsRetry')),
+        ),
+        loaded && h('form', { className: 'dsh-snip-settings-form', onSubmit: save },
+          h('label', { className: 'dsh-snip-settings-field' },
+            h('span', { className: 'dsh-snip-settings-label' }, t('settingsDirectories')),
+            h('textarea', {
+              className: 'dsh-snip-settings-input dsh-snip-settings-textarea',
+              value: directories,
+              rows: 3,
+              spellCheck: false,
+              onChange: (event) => { setDirectories(event.target.value); setStatus('') },
+            }),
+            h('span', { className: 'dsh-snip-settings-note' }, t('settingsDirectoriesNote')),
+          ),
+          h('label', { className: 'dsh-snip-settings-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: replaceDefaults,
+              onChange: (event) => { setReplaceDefaults(event.target.checked === true); setStatus('') },
+            }),
+            h('span', null,
+              h('span', { className: 'dsh-snip-settings-check-label' }, t('settingsReplaceDefaults')),
+              h('span', { className: 'dsh-snip-settings-note' }, t('settingsReplaceDefaultsNote')),
+            ),
+          ),
+          h('label', { className: 'dsh-snip-settings-field' },
+            h('span', { className: 'dsh-snip-settings-label' }, t('settingsWriteDirectory')),
+            h('input', {
+              type: 'text',
+              className: 'dsh-snip-settings-input',
+              value: writeDirectory,
+              spellCheck: false,
+              placeholder: '~/.dsh/snippets',
+              onChange: (event) => { setWriteDirectory(event.target.value); setStatus('') },
+            }),
+            h('span', { className: 'dsh-snip-settings-note' }, t('settingsWriteDirectoryNote')),
+          ),
+          h('div', { className: 'dsh-snip-settings-facts' },
+            h('div', { className: 'dsh-snip-settings-fact' },
+              h('span', { className: 'dsh-snip-settings-label' }, t('settingsScanned')),
+              h('ul', { className: 'dsh-snip-settings-list' },
+                ...(scanned.length === 0
+                  ? [h('li', { key: 'none' }, '—')]
+                  : scanned.map(directory => h('li', { key: directory }, directory))),
+              ),
+            ),
+            effective !== null && h('div', { className: 'dsh-snip-settings-fact' },
+              h('span', { className: 'dsh-snip-settings-label' }, t('settingsSavesTo')),
+              h('code', { className: 'dsh-snip-settings-path' }, effectiveWrite),
+              effective.writable === false && h('span', { className: 'dsh-snip-settings-warn' }, t('settingsNotWritable')),
+            ),
+          ),
+          h('fieldset', { className: 'dsh-snip-settings-group' },
+            h('legend', { className: 'dsh-snip-settings-legend' }, t('settingsIdeas')),
+            h('div', { className: 'dsh-snip-settings-grid' },
+              h('label', { className: 'dsh-snip-settings-field' },
+                h('span', { className: 'dsh-snip-settings-label' }, t('settingsProvider')),
+                h('input', {
+                  type: 'text',
+                  className: 'dsh-snip-settings-input',
+                  value: provider,
+                  spellCheck: false,
+                  onChange: (event) => { setProvider(event.target.value); setStatus('') },
+                }),
+              ),
+              h('label', { className: 'dsh-snip-settings-field' },
+                h('span', { className: 'dsh-snip-settings-label' }, t('settingsModel')),
+                h('input', {
+                  type: 'text',
+                  className: 'dsh-snip-settings-input',
+                  value: model,
+                  spellCheck: false,
+                  onChange: (event) => { setModel(event.target.value); setStatus('') },
+                }),
+              ),
+              h('label', { className: 'dsh-snip-settings-field' },
+                h('span', { className: 'dsh-snip-settings-label' }, t('settingsWindowHours')),
+                h('input', {
+                  type: 'number',
+                  min: 1,
+                  max: 168,
+                  step: 1,
+                  className: 'dsh-snip-settings-input',
+                  value: windowHours,
+                  onChange: (event) => { setWindowHours(event.target.value); setStatus('') },
+                }),
+                h('span', { className: 'dsh-snip-settings-note' }, t('settingsWindowHoursNote')),
+              ),
+            ),
+            h('span', { className: 'dsh-snip-settings-note' }, t('settingsModelNote')),
+          ),
+          !valid && h('p', { className: 'dsh-snip-settings-error', role: 'alert' }, t('settingsInvalid')),
+          h('div', { className: 'dsh-snip-settings-actions' },
+            h('div', { className: 'dsh-snip-settings-status', role: 'status' }, status === '' ? '' : t(status)),
+            h('button', {
+              type: 'submit',
+              className: 'dsh-snip-settings-btn dsh-snip-settings-btn--primary',
+              disabled: !dirty || !valid || saving,
+            }, t(saving ? 'settingsSaving' : 'settingsSave')),
+          ),
+        ),
+      )
+    }
+
+    /** Styles for the right-rail version card; host tokens only. */
+    const VERSION_CSS = [
+      '.snip-version{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:720px;margin-top:24px;padding-top:20px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+      '.snip-version__head{display:flex;align-items:center;justify-content:space-between;gap:12px}',
+      '.snip-version__title{margin:0;font-size:13px;font-weight:600;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.snip-version__check{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:4px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}',
+      '.snip-version__check:disabled{opacity:.5;cursor:default}',
+      '.snip-version__check:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}',
+      '.snip-version__panel{display:flex;align-items:center;gap:12px;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-2)}',
+      '.snip-version__glyph{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,transparent);color:var(--dsw-alias-state-success-primary)}',
+      '.snip-version__glyph[data-tone="info"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-brand-primary)}',
+      '.snip-version__glyph[data-tone="warn"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-state-warn-primary)}',
+      '.snip-version__glyph[data-tone="error"]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent);color:var(--dsw-alias-state-error-primary)}',
+      '.snip-version__text{display:grid;gap:2px;min-width:0}',
+      '.snip-version__status{font-size:13px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}',
+      '.snip-version__sub{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.snip-version__facts{display:flex;flex-wrap:wrap;gap:12px 40px;margin:0}',
+      '.snip-version__fact{display:grid;gap:2px}',
+      '.snip-version__fact dt{font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary)}',
+      '.snip-version__fact dd{margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}',
+      '.snip-version__footer{display:grid;gap:6px}',
+      '.snip-version__link{justify-self:start;font-size:12px;line-height:18px;color:var(--dsw-alias-brand-primary);text-decoration:none}',
+      '.snip-version__note{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}',
+      '.snip-version__spinner{box-sizing:border-box;width:14px;height:14px;border:2px solid var(--dsw-alias-state-idle-primary,var(--dsw-alias-border-l2));border-top-color:var(--dsw-alias-label-primary);border-radius:50%;animation:snip-version-spin .8s linear infinite}',
+      '@keyframes snip-version-spin{to{transform:rotate(360deg)}}',
+      '@media (hover:hover){.snip-version__check:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}.snip-version__link:hover{text-decoration:underline}}',
+      '@media (prefers-reduced-motion:reduce){.snip-version__spinner{animation:none}}',
+      '.snip-version--rail{max-width:none;margin-top:0;padding-top:0;border-top:0;gap:10px}',
+    ].join('')
+
+    function pad2(value) {
+      return String(value).padStart(2, '0')
+    }
+
+    /** Local wall-clock time of a check, as 24-hour HH:MM. */
+    function formatCheckedAt(milliseconds) {
+      const date = new Date(milliseconds)
+      return pad2(date.getHours()) + ':' + pad2(date.getMinutes())
+    }
+
+    /** Fill {name} placeholders in one localized message. */
+    function localized(t, key, values) {
+      let message = t(key)
+      for (const name of Object.keys(values ?? {})) message = message.replace('{' + name + '}', String(values[name]))
+      return message
+    }
+
+    /** Inline refresh glyph; built when rendered so the module factory never calls h at load time. */
+    function RefreshGlyph() {
+      return h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'M13 8a5 5 0 1 1-1.5-3.6' }),
+        h('path', { d: 'M13.4 2.8v3h-3' }),
+      )
+    }
+
+    const VERSION_GLYPH_PATHS = {
+      ok: [['path', { key: 'check', d: 'M3.2 8.4l3 3 6.6-6.8' }]],
+      info: [
+        ['path', { key: 'shaft', d: 'M8 2.6v8.2' }],
+        ['path', { key: 'head', d: 'M4.8 7.6L8 10.8l3.2-3.2' }],
+        ['path', { key: 'base', d: 'M3 13.4h10' }],
+      ],
+      warn: [
+        ['path', { key: 'triangle', d: 'M8 2.4l6 10.4H2z' }],
+        ['path', { key: 'mark', d: 'M8 6.2v3.4' }],
+        ['circle', { key: 'dot', cx: 8, cy: 11.6, r: 0.6, fill: 'currentColor', stroke: 'none' }],
+      ],
+      error: [
+        ['circle', { key: 'circle', cx: 8, cy: 8, r: 5.6 }],
+        ['path', { key: 'x1', d: 'M5.8 5.8l4.4 4.4' }],
+        ['path', { key: 'x2', d: 'M10.2 5.8l-4.4 4.4' }],
+      ],
+    }
+
+    function VersionGlyph({ tone }) {
+      const paths = VERSION_GLYPH_PATHS[tone] ?? VERSION_GLYPH_PATHS.warn
+      return h('span', { className: 'snip-version__glyph', 'data-tone': tone, 'aria-hidden': 'true' },
+        h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' },
+          ...paths.map(([type, props]) => h(type, props))),
+      )
+    }
+
+    /**
+     * Version information on the bundle's Plugins page. The Host asks npm for
+     * the latest release; this card compares it with the running package and
+     * lets the user ask again. A linked local copy is never replaced here.
+     */
+    function VersionInformation({ t, variant }) {
+      const rail = variant === 'rail'
+      const [result, setResult] = useState(null)
+      const [failed, setFailed] = useState(false)
+      const [busy, setBusy] = useState(true)
+      const sequence = useRef(0)
+
+      async function load(refresh) {
+        const current = ++sequence.current
+        setBusy(true)
+        setFailed(false)
+        try {
+          const response = await fetch(VERSION_PATH + (refresh ? '?refresh=1' : ''), { headers: { accept: 'application/json' } })
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const value = await response.json()
+          if (current !== sequence.current) return
+          setResult(value)
+        } catch {
+          if (current !== sequence.current) return
+          setFailed(true)
+        } finally {
+          if (current === sequence.current) setBusy(false)
+        }
+      }
+
+      useEffect(() => {
+        void load(false)
+        return () => { sequence.current += 1 }
+      }, [])
+
+      let tone = 'ok'
+      let title = t('versionChecking')
+      let sub = null
+      const checkedAt = result !== null && typeof result === 'object' && Number.isFinite(result.checkedAt)
+        ? formatCheckedAt(result.checkedAt)
+        : null
+      if (failed) {
+        tone = 'error'
+        title = t('versionUnreachable')
+        sub = t('versionUnreachableDetail')
+      } else if (result !== null && typeof result === 'object') {
+        if (result.status === 'update-available') {
+          tone = 'info'
+          title = localized(t, 'versionAvailable', { version: result.latest })
+          sub = checkedAt === null ? null : localized(t, 'versionLastChecked', { time: checkedAt })
+        } else if (result.status === 'ahead') {
+          tone = 'info'
+          title = t('versionAhead')
+          sub = localized(t, 'versionAheadDetail', { current: result.current, latest: result.latest })
+        } else if (result.status === 'unpublished') {
+          tone = 'warn'
+          title = t('versionUnpublished')
+          sub = t('versionUnpublishedDetail')
+        } else if (result.status === 'unknown') {
+          tone = 'warn'
+          title = t('versionUnknown')
+          sub = localized(t, 'versionUnknownDetail', { current: result.current, latest: result.latest })
+        } else if (result.status === 'unreachable') {
+          tone = 'error'
+          title = t('versionUnreachable')
+          sub = t('versionUnreachableDetail')
+        } else {
+          title = t('versionUpToDate')
+          sub = checkedAt === null ? null : localized(t, 'versionLastChecked', { time: checkedAt })
+        }
+      }
+
+      const facts = result !== null && typeof result === 'object'
+        && (rail ? typeof result.latest === 'string' : typeof result.current === 'string')
+        ? h('dl', { className: 'snip-version__facts' },
+          rail ? null : h('div', { className: 'snip-version__fact' }, h('dt', null, t('versionCurrent')), h('dd', null, result.current)),
+          typeof result.latest === 'string'
+            ? h('div', { className: 'snip-version__fact' }, h('dt', null, t('versionLatest')), h('dd', null, result.latest))
+            : null,
+        )
+        : null
+      const footer = result !== null && typeof result === 'object' && result.status === 'update-available'
+        ? h('div', { className: 'snip-version__footer' },
+          typeof result.releaseUrl === 'string'
+            ? h('a', { className: 'snip-version__link', href: result.releaseUrl, target: '_blank', rel: 'noopener noreferrer' }, t('versionRelease'))
+            : null,
+          h('p', { className: 'snip-version__note' }, t('versionLinkedNote')),
+        )
+        : null
+
+      return h('div', {
+        className: rail ? 'snip-version snip-version--rail' : 'snip-version',
+        'data-plugin-version-check': busy && result === null ? 'checking' : failed ? 'error' : (result?.status ?? 'unknown'),
+      },
+        h('style', null, VERSION_CSS),
+        h('div', { className: 'snip-version__head' },
+          h('h4', { className: 'snip-version__title' }, t(rail ? 'versionRailTitle' : 'versionTitle')),
+          h('button', { type: 'button', className: 'snip-version__check', disabled: busy, onClick: () => { void load(true) } },
+            h(RefreshGlyph),
+            h('span', null, busy ? t('versionChecking') : t('versionCheck')),
+          ),
+        ),
+        h('div', { className: 'snip-version__panel', role: 'status', 'aria-live': 'polite' },
+          busy && result === null
+            ? h('span', { className: 'snip-version__spinner', 'aria-hidden': 'true' })
+            : h(VersionGlyph, { tone }),
+          h('div', { className: 'snip-version__text' },
+            h('span', { className: 'snip-version__status' }, title),
+            sub === null ? null : h('span', { className: 'snip-version__sub' }, sub),
+          ),
+        ),
+        facts,
+        footer,
+      )
+    }
+
+    const VERSION_RAIL_SELECTOR = '[data-plugin-detail="' + PACKAGE_NAME + '"] [data-package-info]'
+
+    /**
+     * The plugin page owns the right-hand version rail but declares no slot inside
+     * it. Mount the status card as the rail's last child, after the native version
+     * facts, so it stays beside the settings instead of scrolling below the form.
+     */
+    function VersionRail({ t }) {
+      const [mount, setMount] = useState(null)
+      useEffect(() => {
+        if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return undefined
+        const aside = document.querySelector(VERSION_RAIL_SELECTOR)
+        if (aside === null || typeof aside.append !== 'function') return undefined
+        const container = document.createElement('div')
+        container.className = 'snip-version-rail'
+        container.setAttribute('data-plugin-version-rail', '')
+        aside.append(container)
+        setMount(container)
+        return () => { container.remove() }
+      }, [])
+      if (mount === null) return null
+      return ReactDOM.createPortal(h(VersionInformation, { t, variant: 'rail' }), mount)
+    }
+
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -2479,6 +3055,16 @@ window.__ModuleLoader__.load({
             locale: NS,
           },
           SnippetsPage,
+        ))
+        // The same settings on My Plugins -> Snippets -> Settings.
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
+          { name: 'plugins.bundle.config', key: PACKAGE_NAME },
+          (props) => props?.view === 'summary' ? h('span', null, t('summary')) : h(SnippetsSettings, { t }),
+        ))
+        // Version check beside the settings for this locally linked bundle.
+        ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register(
+          { name: 'plugins.bundle.settings', id: 'composer-snippets-version', order: 60, label: () => t('versionTitle') },
+          (props) => props?.subject?.pkg?.name === PACKAGE_NAME ? h(VersionRail, { t }) : null,
         ))
       },
     }

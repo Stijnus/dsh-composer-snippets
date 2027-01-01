@@ -4,6 +4,27 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+## 0.3.6 — 2027-01-01
+
+### Added
+
+- **My Plugins → Snippets → Settings** now edits the plugin's real
+  configuration through the active profile's config editor: snippet folders,
+  `replaceDefaults`, `writeDirectory`, and the Ideas window plus an optional
+  model route. A save applies without a restart, and the Host routes
+  `GET`/`POST /snippets/settings` report the configured values and the
+  effective scan and save paths.
+- **Latest release** in the plugin page's right-hand **Version information**
+  rail (below the native Current version, Code source, and Package name facts)
+  compares the installed version with the latest npm release, shows the latest
+  version and the time of the last check, links to a newer GitHub release, and
+  has **Check again**. The Host route `GET /snippets/version` reads the npm
+  registry (with npm's mainland mirror as fallback), caches a successful
+  answer for five minutes, and reports unpublished and unreachable states
+  instead of failing the page. `?refresh=1` bypasses the cache.
+
 ## 0.3.5 — 2026-12-29
 
 ### Fixed

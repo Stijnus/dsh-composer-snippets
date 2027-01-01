@@ -16,7 +16,10 @@ const node = {
   URL: 'readonly',
   clearTimeout: 'readonly',
   console: 'readonly',
+  fetch: 'readonly',
   process: 'readonly',
+  Response: 'readonly',
+  setImmediate: 'readonly',
   setTimeout: 'readonly',
 }
 
@@ -25,6 +28,7 @@ const browser = {
   AbortController: 'readonly',
   clearTimeout: 'readonly',
   console: 'readonly',
+  document: 'readonly',
   fetch: 'readonly',
   setTimeout: 'readonly',
   window: 'readonly',
