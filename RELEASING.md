@@ -1,13 +1,24 @@
 # Releasing
 
-Releases are tag-driven. Pushing a `vX.Y.Z` tag runs
-`.github/workflows/release.yml`, which:
+> **Shared release pipeline (current).** `.github/workflows/release.yml` is a
+> thin caller of the reusable workflow in
+> [`Stijnus/dsh-plugin-workflows`](https://github.com/Stijnus/dsh-plugin-workflows).
+> A `v*` tag validates the tag, installs, typechecks/builds/tests, publishes to
+> npm with provenance, creates the GitHub Release with the exact npm tarball and
+> SHA-256, records the publish time in `market-index.json` (this repository and
+> the suite index) and purges jsDelivr. **The market-index update is automatic**
+> — no manual edit or commit is needed after npm confirms the version.
+> `workflow_dispatch` is a dry run; set `sync_index=true` to refresh the indexes
+> for an already published version. Trusted-publishing setup and the release
+> steps below remain valid unless they mention a separate `github-release.yml`
+> or a manual market-index update.
 
-1. checks that the tag matches `package.json` `version`,
-2. runs the tests,
-3. skips publishing when that version already exists on the registry,
-4. publishes with `npm publish --provenance --access public`,
-5. waits until the registry exposes the new version.
+Releases are tag-driven. Pushing a `vX.Y.Z` tag runs the shared release
+workflow, which validates the tag against `package.json`, installs
+dependencies, runs the tests and lint, skips publishing when that version
+already exists on the registry, publishes with
+`npm publish --provenance --access public`, waits until the registry exposes
+the new version, creates the GitHub Release and updates the market indexes.
 
 The workflow authenticates with npm **trusted publishing** (OIDC), so no
 `NPM_TOKEN` secret is stored in GitHub.
@@ -140,22 +151,16 @@ bump is committed together with the changelog before the tag is created.
 ## Market index
 
 `market-index.json` is a DSH format-1 market index listing this package so a
-Discover tab can show it. After npm confirms the new version, update its
-`plugins[0].versions[0]` (version and `publishTimestamp` in Unix seconds):
+Discover tab can show it. The shared release workflow records the new version
+and exact npm `publishTimestamp` automatically after npm confirms it, in both
+this file and the suite index, and purges the jsDelivr copy. Do not edit it by
+hand; recover with a manual `sync_index=true` run if the index step failed.
 
-```sh
-npm view dsh-composer-snippets time --json   # exact publish time
-```
-
-Commit and push the index update only after the published version is visible.
 The raw index URL is:
 
 ```
 https://raw.githubusercontent.com/Stijnus/dsh-composer-snippets/main/market-index.json
 ```
-
-The suite index in `Stijnus/dsh-composer-predictions` only lists published
-plugins; add this plugin there after its first npm release.
 
 ## Verify
 
@@ -170,10 +175,10 @@ run.
 ## Finish publication
 
 1. Wait for the tag's release workflow and version verification to succeed.
-2. Download the exact public npm tarball, verify its registry integrity and
-   files against the tag, and attach it to a GitHub release for that tag.
-3. Update the market index version, actual publish timestamp, and `engines`
-   from npm metadata; confirm the public raw URL.
+2. The shared workflow creates the GitHub Release and attaches the verified npm
+   tarball and checksum.
+3. The shared workflow updates the market indexes from npm metadata; confirm the
+   public raw URL through the purge.
 4. Keep README installation commands unversioned and release links pointed at
    `releases/latest`.
 5. Check npm `latest`, the GitHub release asset, the raw index, and main CI.
