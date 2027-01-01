@@ -187,7 +187,6 @@ async function mount({ version = UP_TO_DATE, versionFail = false, settings = BAS
     if (id === 'react-dom') return reactDom
     throw new Error(`unexpected module: ${id}`)
   })
-  let registration
   const scope = {
     effect: (fn) => { fn() },
     inputTriggers: { registerSource: () => () => {} },
@@ -268,7 +267,7 @@ async function mountRail(view) {
   const container = view.aside.children[0]
   assert.equal(container.className, 'snip-version-rail')
   assert.equal(container.attrs['data-plugin-version-rail'], '')
-  const tree = view.render('plugins.bundle.settings', { subject: SUBJECT })
+  view.render('plugins.bundle.settings', { subject: SUBJECT })
   view.runEffects()
   await flush()
   return { container, tree: view.render('plugins.bundle.settings', { subject: SUBJECT }) }

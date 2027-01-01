@@ -12,7 +12,10 @@ import js from '@eslint/js'
 /** Globals of the Host half and the test files. */
 const node = {
   AbortController: 'readonly',
+  AbortSignal: 'readonly',
   Buffer: 'readonly',
+  ReadableStream: 'readonly',
+  TextDecoder: 'readonly',
   URL: 'readonly',
   clearTimeout: 'readonly',
   console: 'readonly',
@@ -43,7 +46,7 @@ export default [
     },
   },
   {
-    files: ['index.js', 'eslint.config.js', 'test/**/*.mjs'],
+    files: ['index.js', 'eslint.config.js', 'lib/**/*.js', 'test/**/*.mjs'],
     languageOptions: { globals: node },
   },
   {
